@@ -8,6 +8,7 @@ import '../../../../LoginPages/credetials/services/storage_service.dart';
 import '../../../../LoginPages/login/models/session_model.dart';
 import '../../security/secure_storage_service.dart';
 import '../services/connectivity_service.dart';
+import '../../navigation/global_keys.dart';
 
 /// Central manager for Odoo session lifecycle and RPC safety handling.
 ///
@@ -21,8 +22,11 @@ class CompanySessionManager {
   static OdooClient? _client;
   static SessionModel? _cachedSession;
 
-  /// Prevents parallel refresh calls.
-  static bool _isRefreshing = false;
+  /// Completer to coordinate concurrent refresh attempts.
+  static Completer<bool>? _refreshCompleter;
+
+  /// Prevents multiple simultaneous forceLogout calls.
+  static bool _forceLogoutInProgress = false;
 
   /// Last successful authentication time.
   static DateTime? _lastAuthTime;
@@ -242,6 +246,14 @@ class CompanySessionManager {
       url: normalizedUrl,
     );
 
+    /// Persist password to secure storage for silent session refresh.
+    await SecureStorageService().savePassword(
+      url: normalizedUrl,
+      database: database,
+      username: userLogin,
+      password: password,
+    );
+
     /// Recreate Odoo client using stored values.
     final prefs = await SharedPreferences.getInstance();
     final db = prefs.getString('database') ?? '';
@@ -287,7 +299,8 @@ class CompanySessionManager {
     _client?.close();
     _client = null;
     _lastAuthTime = null;
-    _isRefreshing = false;
+    _refreshCompleter = null;
+    _forceLogoutInProgress = false;
   }
 
   /// Restores session for selected company context.
@@ -393,46 +406,52 @@ class CompanySessionManager {
 
   /// Fetches the list of companies the current user is allowed to access.
   /// Retrieves company IDs from user data and returns company details.
+  /// Uses [callWithSession] for automatic session recovery on auth errors.
   /// Returns an empty list if session is invalid or API call fails.
   static Future<List<Map<String, dynamic>>> getAllowedCompaniesList() async {
-    final client = await getClientEnsured();
     final session = await getCurrentSession();
     if (session == null || session.userId == null) return [];
 
     try {
-      final result = await client.callKw({
-        'model': 'res.users',
-        'method': 'read',
-        'args': [
-          [session.userId],
-          ['company_ids'],
-        ],
-        'kwargs': {},
-      });
+      final result = await callWithSession(
+        (client) => client.callKw({
+          'model': 'res.users',
+          'method': 'read',
+          'args': [
+            [session.userId],
+            ['company_ids'],
+          ],
+          'kwargs': {},
+        }),
+      );
 
       if (result is List && result.isNotEmpty) {
         final companyIds =
             (result[0]['company_ids'] as List?)?.cast<int>() ?? [];
         if (companyIds.isEmpty) return [];
 
-        final companies = await client.callKw({
-          'model': 'res.company',
-          'method': 'search_read',
-          'args': [
-            [
-              ['id', 'in', companyIds],
+        final companies = await callWithSession(
+          (client) => client.callKw({
+            'model': 'res.company',
+            'method': 'search_read',
+            'args': [
+              [
+                ['id', 'in', companyIds],
+              ],
             ],
-          ],
-          'kwargs': {
-            'fields': ['id', 'name'],
-          },
-        });
+            'kwargs': {
+              'fields': ['id', 'name'],
+            },
+          }),
+        );
 
         if (companies is List) {
           return companies.cast<Map<String, dynamic>>();
         }
       }
-    } catch (e) {}
+    } catch (e) {
+      /// Silently return empty — callers handle empty state gracefully.
+    }
 
     return [];
   }
@@ -537,15 +556,25 @@ class CompanySessionManager {
   }
 
   /// Refreshes session using stored credentials from secure storage.
+  ///
+  /// Uses a [Completer] to coordinate concurrent refresh attempts:
+  /// - First caller starts the actual login process.
+  /// - Subsequent callers await the same Completer result.
+  /// - All callers receive the same true/false outcome.
   static Future<bool> refreshSession() async {
-    if (_isRefreshing) {
-      await Future.delayed(const Duration(milliseconds: 500));
-      return await isSessionValid();
+    if (_refreshCompleter != null && !_refreshCompleter!.isCompleted) {
+      return _refreshCompleter!.future;
     }
-    _isRefreshing = true;
+
+    _refreshCompleter = Completer<bool>();
+
+    bool result = false;
     try {
       final current = await getCurrentSession();
-      if (current == null) return false;
+      if (current == null) {
+        _refreshCompleter!.complete(false);
+        return false;
+      }
 
       final prefs = await SharedPreferences.getInstance();
       final database = prefs.getString('database') ?? '';
@@ -560,20 +589,28 @@ class CompanySessionManager {
       );
 
       if (password == null || password.isEmpty) {
+        _refreshCompleter!.complete(false);
         return false;
       }
 
-      if (password.isEmpty) return false;
-
-      return await loginAndSaveSession(
+      result = await loginAndSaveSession(
         serverUrl: url,
         database: database,
         userLogin: userLogin,
         password: password,
       );
+    } catch (e) {
+      result = false;
     } finally {
-      _isRefreshing = false;
+      /// Ensure the Completer is always completed, even if an
+      /// unexpected exception occurred. This prevents other callers
+      /// from waiting indefinitely.
+      if (!_refreshCompleter!.isCompleted) {
+        _refreshCompleter!.complete(result);
+      }
     }
+
+    return result;
   }
 
   /// Initializes app session using browser-stored Odoo session details.
@@ -732,6 +769,8 @@ class CompanySessionManager {
         if (refreshed) {
           final newClient = await getClientEnsured();
           return await action(newClient);
+        } else {
+          await forceLogout();
         }
       }
       rethrow;
@@ -748,5 +787,50 @@ class CompanySessionManager {
     Map<String, dynamic> payload,
   ) {
     return callWithSession((client) => client.callKw(payload));
+  }
+
+  /// Forces user logout and redirects to login screen.
+  ///
+  /// Triggered when:
+  /// - Session refresh fails after authentication error
+  /// - Stored credentials are invalid or missing
+  ///
+  /// Uses [_forceLogoutInProgress] guard to prevent redundant calls
+  /// when multiple concurrent API failures trigger logout simultaneously.
+  static Future<void> forceLogout() async {
+    if (_forceLogoutInProgress) return;
+    _forceLogoutInProgress = true;
+
+    try {
+      final prefs = await SharedPreferences.getInstance();
+
+      /// Preserve essential user preferences before clearing.
+      final languageCode = prefs.getString('languageCode') ?? 'en';
+      final urlHistory = prefs.getStringList('urlHistory') ?? [];
+      final hasSeenGetStarted = prefs.getBool('hasSeenGetStarted') ?? false;
+      final biometricEnabled = prefs.getBool('biometricEnabled') ?? false;
+
+      /// Clear all shared preferences.
+      await prefs.clear();
+
+      /// Restore preserved values.
+      await prefs.setString('languageCode', languageCode);
+      await prefs.setStringList('urlHistory', urlHistory);
+      await prefs.setBool('hasSeenGetStarted', hasSeenGetStarted);
+      await prefs.setBool('biometricEnabled', biometricEnabled);
+
+      /// Clear runtime state.
+      ConnectivityService.instance.setCurrentServerUrl(null);
+      await clearSessionCache();
+      await SecureStorageService().deleteAllPasswords();
+
+      /// Navigate to login screen using global navigator key.
+      navigatorKey.currentState?.pushNamedAndRemoveUntil(
+        '/login',
+        (route) => false,
+      );
+    } finally {
+      _forceLogoutInProgress = false;
+    }
   }
 }

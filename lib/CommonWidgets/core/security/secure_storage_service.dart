@@ -14,7 +14,7 @@ class SecureStorageService {
   /// Generates a unique key for storing password based on
   /// server URL, database name, and username.
   static String _passwordKey(String url, String database, String username) {
-    return 'odoo_pass_${url}_$database}_${username}';
+    return 'odoo_pass_${url}_${database}_${username}';
   }
 
   /// Saves password securely for given server, database and user.

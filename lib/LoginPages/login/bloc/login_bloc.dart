@@ -17,7 +17,7 @@ part 'login_state.dart';
 /// - Database selection
 /// - URL history suggestions
 /// - Error handling
-class LoginBloc extends Bloc<LoginEvent, LoginState> {
+class  LoginBloc extends Bloc<LoginEvent, LoginState> {
   late NetworkService _networkService;
   Timer? _debounce;
 

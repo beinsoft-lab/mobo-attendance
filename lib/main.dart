@@ -210,6 +210,8 @@ void main() async {
 ///   • Custom page transitions (fade or instant based on reduce motion)
 ///   • Initial route handling (splash → login)
 class LoginApp extends StatefulWidget {
+  const LoginApp({super.key});
+
   @override
   _LoginAppState createState() => _LoginAppState();
 }
