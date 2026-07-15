@@ -24,6 +24,7 @@ import '../bloc/configuration_event.dart';
 import '../bloc/configuration_state.dart';
 import '../pages/SwitchAccount/server_url_screen.dart';
 import '../widgets/logout_dialog.dart';
+import '../../barcode/pages/barcode_screen.dart';
 
 /// Configuration / account management screen.
 ///
@@ -62,7 +63,6 @@ class ConfigurationViewState extends State<ConfigurationView> {
   String? currentUrl;
   String? currentDatabase;
 
-
   @override
   void initState() {
     super.initState();
@@ -79,8 +79,8 @@ class ConfigurationViewState extends State<ConfigurationView> {
   Future<void> _loadStoredAccounts() async {
     try {
       final prefs = await SharedPreferences.getInstance();
-      currentUrl = prefs.getString('url')??"";
-      currentDatabase = prefs.getString('database')??"";
+      currentUrl = prefs.getString('url') ?? "";
+      currentDatabase = prefs.getString('database') ?? "";
       setState(() {});
     } catch (_) {}
   }
@@ -306,6 +306,46 @@ class ConfigurationViewState extends State<ConfigurationView> {
       ),
       child: Column(
         children: [
+          // QR Code
+          ListTile(
+            leading: Icon(
+              HugeIcons.strokeRoundedQrCode,
+              color: isDark ? Colors.grey[400]! : Colors.grey[600]!,
+            ),
+            title: tr(
+              'QR Code',
+              style: TextStyle(color: isDark ? Colors.white : Colors.black87),
+            ),
+            subtitle: tr(
+              'Show QR Code',
+              style: TextStyle(
+                color: isDark ? Colors.grey[400]! : Colors.grey[600]!,
+              ),
+            ),
+            trailing: const Icon(Icons.chevron_right_rounded),
+            onTap: () {
+              Navigator.of(context).push(
+                PageRouteBuilder(
+                  pageBuilder: (context, animation, secondary) =>
+                      BarcodeScreen(),
+                  transitionDuration: motionProvider.reduceMotion
+                      ? Duration.zero
+                      : const Duration(milliseconds: 300),
+                  transitionsBuilder: (context, animation, secondary, child) =>
+                      motionProvider.reduceMotion
+                      ? child
+                      : FadeTransition(opacity: animation, child: child),
+                ),
+              );
+            },
+          ),
+          Divider(
+            height: 1,
+            thickness: 1,
+            color: isDark ? Colors.grey[800] : Colors.grey[200],
+            indent: 20,
+            endIndent: 20,
+          ),
           // App Settings
           ListTile(
             leading: Icon(
@@ -433,11 +473,10 @@ class ConfigurationViewState extends State<ConfigurationView> {
 
                 final isSameAccount =
                     userUrl == currentUrl &&
-                        userDatabase == currentDatabase &&
-                        userId ==  currentUserId;
+                    userDatabase == currentDatabase &&
+                    userId == currentUserId;
 
-                return !isSameAccount &&
-                    userName.isNotEmpty;
+                return !isSameAccount && userName.isNotEmpty;
               }).toList();
 
               return Column(
@@ -487,7 +526,10 @@ class ConfigurationViewState extends State<ConfigurationView> {
                     } catch (_) {}
 
                     return Container(
-                      margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+                      margin: const EdgeInsets.symmetric(
+                        horizontal: 16,
+                        vertical: 6,
+                      ),
                       decoration: BoxDecoration(
                         color: isDark ? const Color(0xFF434242) : Colors.white,
                         borderRadius: BorderRadius.circular(12),
@@ -511,26 +553,26 @@ class ConfigurationViewState extends State<ConfigurationView> {
                             backgroundColor: AppStyle.primaryColor,
                             child: avatar == null
                                 ? const Icon(
-                              HugeIcons.strokeRoundedUser,
-                              color: Colors.white,
-                            )
+                                    HugeIcons.strokeRoundedUser,
+                                    color: Colors.white,
+                                  )
                                 : isSvgBytes(avatar)
                                 ? ClipOval(
-                              child: SvgPicture.memory(
-                                avatar,
-                                width: 40,
-                                height: 40,
-                                fit: BoxFit.cover,
-                              ),
-                            )
+                                    child: SvgPicture.memory(
+                                      avatar,
+                                      width: 40,
+                                      height: 40,
+                                      fit: BoxFit.cover,
+                                    ),
+                                  )
                                 : ClipOval(
-                              child: Image.memory(
-                                avatar,
-                                width: 40,
-                                height: 40,
-                                fit: BoxFit.cover,
-                              ),
-                            ),
+                                    child: Image.memory(
+                                      avatar,
+                                      width: 40,
+                                      height: 40,
+                                      fit: BoxFit.cover,
+                                    ),
+                                  ),
                           ),
                           title: Builder(
                             builder: (_) {
@@ -554,7 +596,9 @@ class ConfigurationViewState extends State<ConfigurationView> {
                                       style: TextStyle(
                                         fontWeight: FontWeight.w500,
                                         fontSize: 16,
-                                        color: isDark ? Colors.white : Colors.black87,
+                                        color: isDark
+                                            ? Colors.white
+                                            : Colors.black87,
                                       ),
                                     ),
                                     if (suffix.isNotEmpty)
@@ -575,11 +619,16 @@ class ConfigurationViewState extends State<ConfigurationView> {
                             user['userLogin'] ?? "",
                             style: TextStyle(
                               fontSize: 13,
-                              color: isDark ? Colors.grey[400]! : Colors.grey[600]!,
+                              color: isDark
+                                  ? Colors.grey[400]!
+                                  : Colors.grey[600]!,
                             ),
                           ),
                           trailing:
-                              BlocListener<ConfigurationBloc, ConfigurationState>(
+                              BlocListener<
+                                ConfigurationBloc,
+                                ConfigurationState
+                              >(
                                 listenWhen: (prev, curr) =>
                                     prev.switchStatus != curr.switchStatus &&
                                     curr.switchStatus == SwitchStatus.completed,
@@ -611,11 +660,17 @@ class ConfigurationViewState extends State<ConfigurationView> {
                                 },
                                 child: OutlinedButton(
                                   style: OutlinedButton.styleFrom(
-                                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 2),
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 10,
+                                      vertical: 2,
+                                    ),
                                     minimumSize: const Size(50, 28),
-                                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                                    tapTargetSize:
+                                        MaterialTapTargetSize.shrinkWrap,
                                     side: BorderSide(
-                                      color: isDark ? Colors.white : AppStyle.primaryColor,
+                                      color: isDark
+                                          ? Colors.white
+                                          : AppStyle.primaryColor,
                                       width: 1,
                                     ),
                                     shape: RoundedRectangleBorder(
@@ -664,7 +719,8 @@ class ConfigurationViewState extends State<ConfigurationView> {
                           final prefs = await SharedPreferences.getInstance();
                           final url = prefs.getString('url') ?? '';
                           final database = prefs.getString('database') ?? '';
-                          final session = await CompanySessionManager.getCurrentSession();
+                          final session =
+                              await CompanySessionManager.getCurrentSession();
                           Navigator.pop(context);
                           Navigator.of(context).push(
                             MaterialPageRoute(

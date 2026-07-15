@@ -1243,8 +1243,7 @@ class AttendanceDashboardPage extends StatelessWidget {
                           tooltipMargin: 0,
                         ),
                         touchCallback: (event, response) {
-                          if (response == null || response.spot == null)
-                            return;
+                          if (response == null || response.spot == null) return;
 
                           if (event is! FlTapUpEvent) return;
 
@@ -1289,9 +1288,7 @@ class AttendanceDashboardPage extends StatelessWidget {
                                   '${catchTranslate(context, '$label')} ${catchTranslate(context, 'Details')}',
                                   style: TextStyle(
                                     fontWeight: FontWeight.bold,
-                                    color: isDark
-                                        ? Colors.white
-                                        : Colors.black,
+                                    color: isDark ? Colors.white : Colors.black,
                                     fontSize: 18,
                                   ),
                                 ),
@@ -1323,10 +1320,7 @@ class AttendanceDashboardPage extends StatelessWidget {
                                         ),
                                       ),
                                       TextSpan(
-                                        text: catchTranslate(
-                                          context,
-                                          '$label',
-                                        ),
+                                        text: catchTranslate(context, '$label'),
                                         style: TextStyle(
                                           fontWeight: FontWeight.bold,
                                           color: isDark
@@ -1433,9 +1427,7 @@ class AttendanceDashboardPage extends StatelessWidget {
                               value.toInt().toString(),
                               style: TextStyle(
                                 fontSize: 10,
-                                color: isDark
-                                    ? Colors.white54
-                                    : Colors.black54,
+                                color: isDark ? Colors.white54 : Colors.black54,
                               ),
                             ),
                           ),

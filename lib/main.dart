@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:mobo_attendance/Profile/barcode/bloc/barcode_event.dart';
 import 'package:provider/provider.dart';
 import 'package:video_player/video_player.dart';
 import 'package:intl/intl.dart';
@@ -13,6 +14,7 @@ import 'CommonWidgets/core/providers/language_provider.dart';
 import 'CommonWidgets/core/providers/locale_provider.dart';
 import 'CommonWidgets/core/providers/motion_provider.dart';
 import 'CommonWidgets/core/providers/theme_provider.dart';
+import 'CommonWidgets/core/providers/license_provider.dart';
 import 'LoginPages/login/pages/login_screen.dart';
 import 'LoginPages/startPages/splash_screen.dart';
 import 'MainScreens/Attendance/AttendanceCreate/bloc/create_attendance_bloc.dart';
@@ -38,6 +40,8 @@ import 'MainScreens/Employees/EmployeeForm/SmartTabs/PrivateInfo/bloc/private_in
 import 'MainScreens/Employees/EmployeeForm/SmartTabs/WorkInfo/bloc/work_info_bloc.dart';
 import 'MainScreens/Employees/EmployeeList/bloc/employee_list_bloc.dart';
 import 'Profile/settings/services/settings_storage_service.dart';
+import 'Profile/barcode/bloc/barcode_bloc.dart';
+import 'Profile/barcode/services/barcode_service.dart';
 
 final GlobalKey<NavigatorState> navigatorKey = GlobalKey<NavigatorState>();
 
@@ -109,6 +113,9 @@ void main() async {
 
         // Splash video controller (accessible app-wide if needed)
         ListenableProvider<VideoPlayerController>.value(value: videoController),
+
+        // Licensing & feature flags
+        ChangeNotifierProvider(create: (_) => LicenseProvider()),
       ],
       child: MultiBlocProvider(
         providers: [
@@ -132,7 +139,8 @@ void main() async {
             lazy: false,
           ),
           BlocProvider<RequestAbsenceBloc>(
-            create: (_) => RequestAbsenceBloc()..add(InitializeRequestAbsence()),
+            create: (_) =>
+                RequestAbsenceBloc()..add(InitializeRequestAbsence()),
             lazy: false,
           ),
 
@@ -171,27 +179,25 @@ void main() async {
             lazy: false,
           ),
           BlocProvider<EmployeeFormBloc>(
-            create: (_) =>
-            EmployeeFormBloc()
-              ..add(LoadEmployeeDetails()),
+            create: (_) => EmployeeFormBloc()..add(LoadEmployeeDetails()),
             lazy: false,
           ),
           BlocProvider<AttendanceFormBloc>(
             create: (_) =>
-            AttendanceFormBloc()
-              ..add(InitializeAttendanceDetails()),
+                AttendanceFormBloc()..add(InitializeAttendanceDetails()),
             lazy: false,
           ),
           BlocProvider<PrivateInfoBloc>(
-            create: (_) =>
-            PrivateInfoBloc()
-              ..add(LoadPrivateInfoDetails()),
+            create: (_) => PrivateInfoBloc()..add(LoadPrivateInfoDetails()),
             lazy: false,
           ),
           BlocProvider<WorkInfoBloc>(
+            create: (_) => WorkInfoBloc()..add(LoadWorkInfoDetails()),
+            lazy: false,
+          ),
+          BlocProvider<BarcodeBloc>(
             create: (_) =>
-            WorkInfoBloc()
-              ..add(LoadWorkInfoDetails()),
+                BarcodeBloc(BarcodeService())..add(const LoadBarcodeEvent()),
             lazy: false,
           ),
         ],
@@ -236,7 +242,7 @@ class _LoginAppState extends State<LoginApp> {
   Widget build(BuildContext context) {
     final themeProvider = Provider.of<ThemeProvider>(context);
 
-    return  MaterialApp(
+    return MaterialApp(
       title: 'Login Page',
       theme: themeProvider.lightTheme,
       darkTheme: themeProvider.darkTheme,

@@ -44,7 +44,7 @@ class AttendanceDashboardService {
       return await CompanySessionManager.callKwWithCompany({
             'model': 'res.users',
             'method': 'has_group',
-            'args': [userId,'hr_attendance.group_hr_attendance_manager'],
+            'args': [userId, 'hr_attendance.group_hr_attendance_manager'],
             'kwargs': {},
           }) ==
           true;
@@ -58,6 +58,8 @@ class AttendanceDashboardService {
           true;
     }
   }
+
+
 
   /// Returns last 7 days absenteeism trend (count + employee IDs per day)
   ///
@@ -248,7 +250,7 @@ class AttendanceDashboardService {
       final int majorVersion = parseMajorVersion(version);
 
       List<String> fields;
-      if (majorVersion >= 18){
+      if (majorVersion >= 18) {
         fields = [
           'name',
           'employee_id',
@@ -281,10 +283,7 @@ class AttendanceDashboardService {
             ],
           ],
         ],
-        'kwargs': {
-          'fields': fields,
-          'order': 'request_date_from desc',
-        },
+        'kwargs': {'fields': fields, 'order': 'request_date_from desc'},
       });
 
       return (records as List)
@@ -489,7 +488,7 @@ class AttendanceDashboardService {
     final end = tomorrow.toIso8601String().split('.').first;
 
     List<String> fields;
-    if (majorVersion >= 19){
+    if (majorVersion >= 19) {
       fields = [
         'id',
         'check_in',

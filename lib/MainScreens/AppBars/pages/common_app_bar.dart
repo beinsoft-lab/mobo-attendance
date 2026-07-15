@@ -14,6 +14,7 @@ import '../../../CommonWidgets/core/language/translate_widget.dart';
 import '../../../CommonWidgets/core/providers/language_provider.dart';
 import '../../../CommonWidgets/core/providers/motion_provider.dart';
 import '../../../CommonWidgets/globals.dart';
+import '../../../CommonWidgets/core/providers/license_provider.dart';
 import '../../../CommonWidgets/shared/widgets/snackbar.dart';
 import '../../../LoginPages/credetials/services/storage_service.dart';
 import '../../../LoginPages/login/models/session_model.dart';
@@ -25,6 +26,7 @@ import '../../Attendance/AttendanceList/pages/attendance_list_page.dart';
 import '../../Calendar/pages/calendar_page.dart';
 import '../../Dashboard/AttendanceDashboard/pages/attendance_dashboard_page.dart';
 import '../../Employees/EmployeeList/pages/employee_list_page.dart';
+import '../../SupervisorBarcodeScanner/widgets/supervisor_scan_fab.dart';
 import '../services/app_bootstrapper.dart';
 
 /// A common app scaffold with a top AppBar and bottom navigation bar.
@@ -177,6 +179,7 @@ class _CommonAppBarState extends State<CommonAppBar> {
       context,
       listen: false,
     );
+    final licenseProvider = context.watch<LicenseProvider>();
 
     return WillPopScope(
       onWillPop: () async {
@@ -279,6 +282,11 @@ class _CommonAppBarState extends State<CommonAppBar> {
           ],
         ),
         body: pages[_currentIndex]['widget'],
+        floatingActionButton:
+            _currentIndex == 0 && licenseProvider.isBarcodeScanAccessible
+                ? SupervisorScanFab(motionProvider: motionProvider)
+                : null,
+        floatingActionButtonLocation: FloatingActionButtonLocation.endFloat,
         bottomNavigationBar: SnakeNavigationBar.color(
           behaviour: SnakeBarBehaviour.pinned,
           snakeShape: SnakeShape.indicator,

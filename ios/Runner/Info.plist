@@ -72,6 +72,8 @@
 	</array>
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>This app requires access to your photo library to allow you to upload profile pictures or attendance proof photos.</string>
+	<key>NSCameraUsageDescription</key>
+	<string>This app needs camera access so supervisors can scan worker attendance QR codes.</string>
 	<key>NSLocationWhenInUseUsageDescription</key>
 	<string>This app needs your location to verify your presence at the workplace during attendance marking.</string>
 	<key>NSLocationAlwaysAndWhenInUseUsageDescription</key>
