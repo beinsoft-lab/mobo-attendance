@@ -15,6 +15,22 @@
 class TranslationStrings {
   static const List<String> preloadKeys = [
     'Configuration',
+    // Barcode feature strings
+    'Barcode',
+    'Scan Your Employee ID',
+    'Point your camera at the barcode\nto clock in instantly.',
+    'Make sure the barcode is clearly visible\nand well-lit for best results.',
+    'Your Employee QR Code',
+    'Show this QR code to the supervisor\nto clock in/out instantly.',
+    'Make sure the QR code is clearly visible\nand well-lit for best results.',
+    'Processing barcode...',
+    'Scan only once. Scanning twice will toggle check-in/out.',
+    'Barcode feature is not available',
+    'Please contact your administrator for more information.',
+    'You do not have permission to access barcode data. Please contact your administrator.',
+    'Connection to Odoo server failed. Please check your internet connection.',
+    'Failed to load barcode. Please try again later.',
+
     'Settings',
     'App preferences and sync options',
     'Switch Accounts',
