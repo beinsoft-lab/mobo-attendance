@@ -113,7 +113,7 @@ class _SupervisorBarcodeScannerPageState
           onPressed: () => Navigator.of(context).pop(),
         ),
         title: tr(
-          'Scan Worker Barcode',
+          'Scan Worker Code',
           style: TextStyle(
             fontWeight: FontWeight.bold,
             color: isDark ? Colors.white : Colors.black,
@@ -202,7 +202,7 @@ class _SupervisorBarcodeScannerPageState
                   ),
                   const SizedBox(height: 8),
                   tr(
-                    'Ask the worker to show the QR code on their phone.',
+                    'Ask the worker to show the code on their phone.',
                     textAlign: TextAlign.center,
                     style: TextStyle(
                       color: Colors.white.withValues(alpha: 0.78),
@@ -320,7 +320,7 @@ class _ScanResultPanel extends StatelessWidget {
                 const SizedBox(width: 12),
                 Expanded(
                   child: tr(
-                    'Processing barcode...',
+                    'Processing code...',
                     style: TextStyle(
                       color: isDark ? Colors.white70 : Colors.black54,
                       fontSize: 13,
@@ -403,7 +403,7 @@ class _ScanResultPanel extends StatelessWidget {
                 const SizedBox(width: 12),
                 Expanded(
                   child: tr(
-                    'Ready to scan worker QR or barcode.',
+                    'Ready to scan worker code.',
                     style: TextStyle(
                       color: isDark ? Colors.white70 : Colors.black54,
                       fontSize: 13,

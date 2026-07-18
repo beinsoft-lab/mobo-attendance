@@ -313,11 +313,11 @@ class ConfigurationViewState extends State<ConfigurationView> {
               color: isDark ? Colors.grey[400]! : Colors.grey[600]!,
             ),
             title: tr(
-              'QR Code',
+              'ID Code',
               style: TextStyle(color: isDark ? Colors.white : Colors.black87),
             ),
             subtitle: tr(
-              'Show QR Code',
+              'Show ID Code',
               style: TextStyle(
                 color: isDark ? Colors.grey[400]! : Colors.grey[600]!,
               ),

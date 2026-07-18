@@ -21,6 +21,7 @@ class BarcodeScreen extends StatefulWidget {
 class _BarcodeScreenState extends State<BarcodeScreen> {
   final DateTime trialsEnd = DateTime(2026, 11, 31);
   final DateTime dateNow = DateTime.now();
+  bool _showAsQr = true;
 
   @override
   void initState() {
@@ -64,6 +65,81 @@ class _BarcodeScreenState extends State<BarcodeScreen> {
     }
   }
 
+  Widget _buildTypeToggle(bool isDark) {
+    return Container(
+      padding: const EdgeInsets.all(4),
+      decoration: BoxDecoration(
+        color: isDark ? Colors.grey[800] : Colors.grey[200],
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          _buildToggleOption(
+            title: 'QR Code',
+            isSelected: _showAsQr,
+            isDark: isDark,
+            onTap: () {
+              setState(() {
+                _showAsQr = true;
+              });
+            },
+          ),
+          _buildToggleOption(
+            title: 'Barcode',
+            isSelected: !_showAsQr,
+            isDark: isDark,
+            onTap: () {
+              setState(() {
+                _showAsQr = false;
+              });
+            },
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildToggleOption({
+    required String title,
+    required bool isSelected,
+    required bool isDark,
+    required VoidCallback onTap,
+  }) {
+    return GestureDetector(
+      onTap: onTap,
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 200),
+        padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 8),
+        decoration: BoxDecoration(
+          color: isSelected
+              ? (isDark ? Colors.grey[700] : Colors.white)
+              : Colors.transparent,
+          borderRadius: BorderRadius.circular(8),
+          boxShadow: isSelected
+              ? [
+                  BoxShadow(
+                    color: Colors.black.withOpacity(0.1),
+                    blurRadius: 4,
+                    offset: const Offset(0, 2),
+                  ),
+                ]
+              : null,
+        ),
+        child: Text(
+          title,
+          style: TextStyle(
+            fontSize: 14,
+            fontWeight: FontWeight.bold,
+            color: isSelected
+                ? (isDark ? Colors.white : Colors.black)
+                : Colors.grey,
+          ),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
@@ -85,7 +161,7 @@ class _BarcodeScreenState extends State<BarcodeScreen> {
           },
         ),
         title: tr(
-          'Barcode',
+          'ID Code',
           style: TextStyle(
             fontWeight: FontWeight.bold,
             color: isDark ? Colors.white : Colors.black,
@@ -110,9 +186,9 @@ class _BarcodeScreenState extends State<BarcodeScreen> {
                 ]
               : licenseProvider.isBarcodeScanAccessible
               ? [
-                  const SizedBox(height: 40),
+                  const SizedBox(height: 30),
                   tr(
-                    'Your Employee QR Code',
+                    'Your Employee ID Code',
                     style: const TextStyle(
                       fontSize: 18,
                       fontWeight: FontWeight.bold,
@@ -120,7 +196,7 @@ class _BarcodeScreenState extends State<BarcodeScreen> {
                   ),
                   const SizedBox(height: 8),
                   tr(
-                    'Show this QR code to the supervisor\nto clock in/out instantly.',
+                    'Show this code to the supervisor\nto clock in/out instantly.',
                     textAlign: TextAlign.center,
                     style: TextStyle(fontSize: 14, color: Colors.grey[600]),
                   ),
@@ -136,6 +212,8 @@ class _BarcodeScreenState extends State<BarcodeScreen> {
                       ),
                     ),
                   ],
+                  const SizedBox(height: 24),
+                  _buildTypeToggle(isDark),
                   const SizedBox(height: 32),
                   BlocBuilder<BarcodeBloc, BarcodeState>(
                     builder: (context, state) {
@@ -184,19 +262,25 @@ class _BarcodeScreenState extends State<BarcodeScreen> {
                         return Center(
                           child: BarcodeWidget(
                             data: state.barcodeData,
-                            barcode: Barcode.qrCode(),
-                            width: 250,
-                            height: 250,
-                            style: const TextStyle(color: Colors.black),
+                            barcode: _showAsQr
+                                ? Barcode.qrCode()
+                                : Barcode.code128(),
+                            width: _showAsQr ? 240 : 270,
+                            height: _showAsQr ? 240 : 120,
+                            style: const TextStyle(
+                              color: Colors.black,
+                              fontWeight: FontWeight.bold,
+                              fontSize: 14,
+                            ),
                           ),
                         );
                       }
                       return const SizedBox.shrink();
                     },
                   ),
-                  const SizedBox(height: 24),
+                  const SizedBox(height: 32),
                   tr(
-                    'Make sure the QR code is clearly visible\nand well-lit for best results.',
+                    'Make sure the code is clearly visible\nand well-lit for best results.',
                     textAlign: TextAlign.center,
                     style: TextStyle(fontSize: 12, color: Colors.grey[600]),
                   ),

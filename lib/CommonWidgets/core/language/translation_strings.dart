@@ -15,15 +15,19 @@
 class TranslationStrings {
   static const List<String> preloadKeys = [
     'Configuration',
-    // Barcode feature strings
-    'Barcode',
+    // ID Code/Barcode feature strings
+    'ID Code',
+    'Show ID Code',
+    'Scan Worker Code',
+    'Ask the worker to show the code on their phone.',
+    'Processing code...',
+    'Ready to scan worker code.',
     'Scan Your Employee ID',
     'Point your camera at the barcode\nto clock in instantly.',
     'Make sure the barcode is clearly visible\nand well-lit for best results.',
-    'Your Employee QR Code',
-    'Show this QR code to the supervisor\nto clock in/out instantly.',
-    'Make sure the QR code is clearly visible\nand well-lit for best results.',
-    'Processing barcode...',
+    'Your Employee ID Code',
+    'Show this code to the supervisor\nto clock in/out instantly.',
+    'Make sure the code is clearly visible\nand well-lit for best results.',
     'Scan only once. Scanning twice will toggle check-in/out.',
     'Barcode feature is not available',
     'Please contact your administrator for more information.',
