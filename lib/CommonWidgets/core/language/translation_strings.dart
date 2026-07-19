@@ -34,6 +34,9 @@ class TranslationStrings {
     'You do not have permission to access barcode data. Please contact your administrator.',
     'Connection to Odoo server failed. Please check your internet connection.',
     'Failed to load barcode. Please try again later.',
+    'Worker attendance scan',
+    'Failed to scan',
+    'Scan',
 
     'Settings',
     'App preferences and sync options',

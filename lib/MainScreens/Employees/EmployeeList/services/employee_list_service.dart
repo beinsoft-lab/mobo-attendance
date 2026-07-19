@@ -55,10 +55,10 @@ class EmployeeListService {
         domain.add(['newly_hired', '=', newlyHired]);
       }
       List orConditions = [];
-
       if (myTeam == true) {
-        final currentEmployeeId = await CompanySessionManager.callKwWithCompany(
-          {
+        dynamic currentEmployeeId;
+        try {
+          currentEmployeeId = await CompanySessionManager.callKwWithCompany({
             'model': 'hr.employee',
             'method': 'search_read',
             'args': [
@@ -69,8 +69,25 @@ class EmployeeListService {
             'kwargs': {
               'fields': ['id'],
             },
-          },
-        );
+          });
+        } catch (_) {
+          try {
+            currentEmployeeId = await CompanySessionManager.callKwWithCompany({
+              'model': 'hr.employee.public',
+              'method': 'search_read',
+              'args': [
+                [
+                  ['user_id', '=', userId],
+                ],
+              ],
+              'kwargs': {
+                'fields': ['id'],
+              },
+            });
+          } catch (_) {
+            currentEmployeeId = null;
+          }
+        }
         if (currentEmployeeId != null && currentEmployeeId.isNotEmpty) {
           final empId = currentEmployeeId[0]['id'];
           orConditions.add(['parent_id', '=', empId]);
@@ -91,12 +108,37 @@ class EmployeeListService {
         domain.add(['name', 'ilike', searchText]);
       }
 
-      final employeeCount = await CompanySessionManager.callKwWithCompany({
-        'model': 'hr.employee',
-        'method': 'search_count',
-        'args': [domain],
-        'kwargs': {},
-      });
+      int? employeeCount;
+      try {
+        employeeCount = await CompanySessionManager.callKwWithCompany({
+          'model': 'hr.employee',
+          'method': 'search_count',
+          'args': [domain],
+          'kwargs': {},
+        });
+      } catch (e) {
+        final errText = e.toString();
+        if (errText.contains('AccessError') ||
+            errText.contains('Access Denied') ||
+            errText.contains('permission') ||
+            errText.contains('tidak tersedia')) {
+          final publicDomain = [];
+          if (searchText != null && searchText.isNotEmpty) {
+            publicDomain.add(['name', 'ilike', searchText]);
+          }
+          if (preApplied == true && employeeIds != null) {
+            publicDomain.add(['id', 'in', employeeIds]);
+          }
+          employeeCount = await CompanySessionManager.callKwWithCompany({
+            'model': 'hr.employee.public',
+            'method': 'search_count',
+            'args': [publicDomain],
+            'kwargs': {},
+          });
+        } else {
+          rethrow;
+        }
+      }
       return employeeCount ?? 0;
     } catch (e) {
       throw Exception('Failed to count Employees: $e');
@@ -121,14 +163,14 @@ class EmployeeListService {
       return null;
     } on OdooException catch (e) {
       return {
-        'warning':true,
+        'warning': true,
         'warningMessage':
             extractOdooError(e) ??
             'Something went wrong, Please try again later',
       };
     } catch (e) {
       return {
-        'warning':false,
+        'warning': false,
         'errorMessage': 'Unexpected error occurred while archiving employee',
       };
     }
@@ -151,14 +193,14 @@ class EmployeeListService {
       return null;
     } on OdooException catch (e) {
       return {
-        'warning':true,
+        'warning': true,
         'warningMessage':
             extractOdooError(e) ??
             'Something went wrong, Please try again later',
       };
     } catch (e) {
       return {
-        'warning':false,
+        'warning': false,
         'errorMessage': "Unexpected error occurred while deleting employee",
       };
     }
@@ -349,17 +391,57 @@ class EmployeeListService {
       if (canSeeImage) {
         safeFields.addAll(['image_1920', 'skill_ids', 'category_ids']);
       }
+      dynamic employeeItems;
+      try {
+        employeeItems = await CompanySessionManager.callKwWithCompany({
+          'model': 'hr.employee',
+          'method': 'search_read',
+          'args': [domain],
+          'kwargs': {
+            'fields': safeFields,
+            'limit': itemsPerPage,
+            'offset': offset,
+          },
+        });
+      } catch (e) {
+        final errText = e.toString();
+        if (errText.contains('AccessError') ||
+            errText.contains('Access Denied') ||
+            errText.contains('permission') ||
+            errText.contains('tidak tersedia')) {
+          final publicFields = [
+            'id',
+            'name',
+            'work_email',
+            'work_phone',
+            'parent_id',
+            'department_id',
+            'job_id',
+            'create_date',
+            'image_1920',
+          ];
+          final publicDomain = [];
+          if (searchQuery != null && searchQuery.isNotEmpty) {
+            publicDomain.add(['name', 'ilike', searchQuery]);
+          }
+          if (preApplied == true && employeeIds != null) {
+            publicDomain.add(['id', 'in', employeeIds]);
+          }
 
-      final employeeItems = await CompanySessionManager.callKwWithCompany({
-        'model': 'hr.employee',
-        'method': 'search_read',
-        'args': [domain],
-        'kwargs': {
-          'fields': safeFields,
-          'limit': itemsPerPage,
-          'offset': offset,
-        },
-      });
+          employeeItems = await CompanySessionManager.callKwWithCompany({
+            'model': 'hr.employee.public',
+            'method': 'search_read',
+            'args': [publicDomain],
+            'kwargs': {
+              'fields': publicFields,
+              'limit': itemsPerPage,
+              'offset': offset,
+            },
+          });
+        } else {
+          rethrow;
+        }
+      }
 
       return List<Map<String, dynamic>>.from(employeeItems ?? []);
     } catch (e) {

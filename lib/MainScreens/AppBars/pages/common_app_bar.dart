@@ -7,6 +7,7 @@ import 'package:flutter_svg/svg.dart';
 import 'package:hugeicons/hugeicons.dart';
 import 'package:mobo_attendance/MainScreens/AppBars/infrastructure/profile_refresh_bus.dart';
 import 'package:provider/provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import '../../../CommonWidgets/core/company/infrastructure/company_refresh_bus.dart';
 import '../../../CommonWidgets/core/company/providers/company_provider.dart';
 import '../../../CommonWidgets/core/company/widgets/company_selector_widget.dart';
@@ -118,13 +119,22 @@ class _CommonAppBarState extends State<CommonAppBar> {
   /// and stores account info locally.
   Future<void> loadProfile() async {
     final profileService = ProfileService();
-    profiles = await profileService.loadProfile();
+    try {
+      profiles = await profileService.loadProfile();
+    } catch (e) {
+      debugPrint('CommonAppBar: loadProfile failed: $e');
+      profiles = [];
+    }
 
     final storedAccounts = await storageService.getAccounts();
     if (!mounted) return;
     setState(() {
       loggedInUsers = storedAccounts;
     });
+
+    final prefs = await SharedPreferences.getInstance();
+    final String? localName = prefs.getString('userName');
+    final String? localMail = prefs.getString('userLogin');
 
     if (profiles.isNotEmpty) {
       final profile = profiles.first;
@@ -151,6 +161,12 @@ class _CommonAppBarState extends State<CommonAppBar> {
           profileImageBytes = imageBytes;
         });
       }
+    } else {
+      if (!mounted) return;
+      setState(() {
+        mail = localMail;
+        userName = localName;
+      });
     }
   }
 

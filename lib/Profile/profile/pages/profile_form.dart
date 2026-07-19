@@ -56,6 +56,7 @@ class _ProfileFormPageState extends State<ProfileFormPage> {
   String? base64Image;
   File? _pickedImageFile;
   bool catchError = false;
+  String? profileLoadError;
 
   final _nameController = TextEditingController();
   final _emailController = TextEditingController();
@@ -137,8 +138,16 @@ class _ProfileFormPageState extends State<ProfileFormPage> {
       await profileService.initializeClient();
       profiles = await profileService.loadProfile();
 
-      countries = await profileService.fetchCountries();
-      states = await profileService.fetchStates();
+      try {
+        countries = await profileService.fetchCountries();
+      } catch (e) {
+        debugPrint('ProfileForm: fetchCountries failed: $e');
+      }
+      try {
+        states = await profileService.fetchStates();
+      } catch (e) {
+        debugPrint('ProfileForm: fetchStates failed: $e');
+      }
 
       if (!mounted) return;
 
@@ -170,14 +179,29 @@ class _ProfileFormPageState extends State<ProfileFormPage> {
       setState(() {
         isLoading = false;
         catchError = false;
+        profileLoadError = null;
       });
     } catch (e) {
+      debugPrint('ProfileForm: loadProfile failed: $e');
       if (!mounted) return;
       setState(() {
         isLoading = false;
         catchError = true;
+        profileLoadError = _mapErrorMessage(e);
       });
     }
+  }
+
+  /// Maps raw Odoo exceptions or network errors to user-friendly messages.
+  String _mapErrorMessage(dynamic error) {
+    final errText = error.toString();
+    if (errText.contains('AccessError') ||
+        errText.contains('Access Denied') ||
+        errText.contains('tidak tersedia') ||
+        errText.contains('permission')) {
+      return 'Access Denied: You do not have permission to access these profile details.';
+    }
+    return 'Failed to load profile details. Please try again later.';
   }
 
   /// Opens gallery to pick a new profile picture and immediately uploads it.
@@ -390,6 +414,20 @@ class _ProfileFormPageState extends State<ProfileFormPage> {
                               color: isDark ? Colors.white60 : Colors.black54,
                             ),
                           ),
+                          if (profileLoadError != null) ...[
+                            const SizedBox(height: 12),
+                            Padding(
+                              padding: const EdgeInsets.symmetric(horizontal: 24),
+                              child: Text(
+                                profileLoadError!,
+                                textAlign: TextAlign.center,
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  color: isDark ? Colors.red[300] : Colors.red[700],
+                                ),
+                              ),
+                            ),
+                          ],
                           const SizedBox(height: 10),
                           OutlinedButton(
                             onPressed: () async {

@@ -24,26 +24,45 @@ class ProfileService {
     if (session == null) throw Exception("No active session");
   }
 
-  /// Loads the current authenticated user's profile data from `res.users`.
+  /// Parses the major version number from a server version string.
+  int parseMajorVersion(String serverVersion) {
+    final match = RegExp(r'\d+').firstMatch(serverVersion);
+    if (match != null) {
+      return int.tryParse(match.group(0)!) ?? 0;
+    }
+    return 0;
+  }
+
+  /// Loads the current authenticated user's profile data.
   ///
-  /// Uses `search_read` on the domain `[('id', '=', userId)]`.
-  /// Dynamically selects the mobile field name based on server version:
-  ///   - `mobile` for Odoo < 18
-  ///   - `mobile_phone` for Odoo >= 18
+  /// Prefers using `res.partner` using partnerId if available to bypass res.users restrictions.
+  /// Otherwise, falls back to `res.users` with userId.
   ///
   /// Returns a list of [Profile] objects (usually 0 or 1 item).
   /// Returns empty list if no data or on error.
   Future<List<Profile>> loadProfile() async {
     final prefs = await SharedPreferences.getInstance();
     int userId = prefs.getInt('userId') ?? 0;
+    int partnerId = prefs.getInt('partnerId') ?? 0;
 
-    int version = prefs.getInt('version') ?? 0;
+    final String serverVersion = prefs.getString('serverVersion') ?? '0';
+    final int version = parseMajorVersion(serverVersion);
+
+    final bool usePartnerModel = partnerId > 0;
+    final String modelName = usePartnerModel ? 'res.partner' : 'res.users';
+    final int searchId = usePartnerModel ? partnerId : userId;
+
     String mobile;
-    if (version < 18) {
+    if (usePartnerModel) {
       mobile = 'mobile';
     } else {
-      mobile = 'mobile_phone';
+      if (version < 18) {
+        mobile = 'mobile';
+      } else {
+        mobile = 'mobile_phone';
+      }
     }
+
     final details = [
       'id',
       'name',
@@ -60,32 +79,58 @@ class ProfileService {
       'function',
       mobile,
     ];
-    final response = await CompanySessionManager.callKwWithCompany({
-      'model': 'res.users',
-      'method': 'search_read',
-      'args': [
-        [
-          ['id', '=', userId],
+
+    dynamic response;
+    try {
+      response = await CompanySessionManager.callKwWithCompany({
+        'model': modelName,
+        'method': 'search_read',
+        'args': [
+          [
+            ['id', '=', searchId],
+          ],
         ],
-      ],
-      'kwargs': {'fields': details},
-    });
+        'kwargs': {'fields': details},
+      });
+    } catch (e) {
+      final errText = e.toString();
+      if (errText.contains(mobile) || errText.contains('mobile')) {
+        // Self-heal: retry without mobile field
+        details.remove(mobile);
+        if (details.contains('mobile')) details.remove('mobile');
+        response = await CompanySessionManager.callKwWithCompany({
+          'model': modelName,
+          'method': 'search_read',
+          'args': [
+            [
+              ['id', '=', searchId],
+            ],
+          ],
+          'kwargs': {'fields': details},
+        });
+      } else {
+        rethrow;
+      }
+    }
 
     final profileItems = response is List ? response : [];
 
-    return profileItems.map((item) => Profile.fromJson(item)).toList();
+    final normalizedItems = profileItems.map((item) {
+      final map = Map<String, dynamic>.from(item);
+      if (usePartnerModel && mobile == 'mobile' && item.containsKey('mobile')) {
+        // Ensure the factory gets it under 'mobile' key
+        map['mobile'] = item['mobile'];
+      }
+      return map;
+    }).toList();
+
+    return normalizedItems.map((item) => Profile.fromJson(item)).toList();
   }
 
-  /// Updates the current user's profile fields via `res.users.write`.
+  /// Updates the current user's profile fields.
   ///
-  /// Common fields that can be passed in [data]:
-  ///   - name
-  ///   - email
-  ///   - phone
-  ///   - mobile / mobile_phone (handled by caller)
-  ///   - image_1920 (base64 string)
-  ///   - website
-  ///   - function (job title)
+  /// Prefers using `res.partner` using partnerId if available to bypass res.users restrictions.
+  /// Otherwise, falls back to `res.users` with userId.
   ///
   /// Returns:
   ///   - `{'success': true, 'error': null}` on success
@@ -96,36 +141,53 @@ class ProfileService {
     try {
       final prefs = await SharedPreferences.getInstance();
       int userId = prefs.getInt('userId') ?? 0;
+      int partnerId = prefs.getInt('partnerId') ?? 0;
 
-      final result = await CompanySessionManager.callKwWithCompany({
-        'model': 'res.users',
-        'method': 'write',
-        'args': [
-          [userId],
-          data,
-        ],
-        'kwargs': {},
-      });
+      final bool usePartnerModel = partnerId > 0;
+      final String modelName = usePartnerModel ? 'res.partner' : 'res.users';
+      final int writeId = usePartnerModel ? partnerId : userId;
 
-      return {'success': result == true, 'error': null};
+      try {
+        final result = await CompanySessionManager.callKwWithCompany({
+          'model': modelName,
+          'method': 'write',
+          'args': [
+            [writeId],
+            data,
+          ],
+          'kwargs': {},
+        });
+        return {'success': result == true, 'error': null};
+      } catch (e) {
+        final errText = e.toString();
+        if (errText.contains('mobile') || errText.contains('mobile_phone')) {
+          // Self-heal: retry without mobile fields
+          final sanitizedData = Map<String, dynamic>.from(data);
+          sanitizedData.remove('mobile');
+          sanitizedData.remove('mobile_phone');
+          final result = await CompanySessionManager.callKwWithCompany({
+            'model': modelName,
+            'method': 'write',
+            'args': [
+              [writeId],
+              sanitizedData,
+            ],
+            'kwargs': {},
+          });
+          return {'success': result == true, 'error': null};
+        } else {
+          rethrow;
+        }
+      }
     } catch (e) {
-      return {
-        'success': false,
-        'error': e.toString(),
-      };
+      return {'success': false, 'error': e.toString()};
     }
   }
 
   /// Specialized method to update address-related fields on the current user.
   ///
-  /// Recommended fields in [data]:
-  ///   - street
-  ///   - street2
-  ///   - state_id     (integer ID)
-  ///   - country_id   (integer ID)
-  ///
-  /// This method exists mainly for clarity/separation of concerns
-  /// (address is often edited separately in UI).
+  /// Prefers using `res.partner` using partnerId if available to bypass res.users restrictions.
+  /// Otherwise, falls back to `res.users` with userId.
   ///
   /// Returns same format as [updateUserProfile].
   Future<Map<String, dynamic>> updateUserAddress(
@@ -134,22 +196,24 @@ class ProfileService {
     try {
       final prefs = await SharedPreferences.getInstance();
       int userId = prefs.getInt('userId') ?? 0;
+      int partnerId = prefs.getInt('partnerId') ?? 0;
+
+      final bool usePartnerModel = partnerId > 0;
+      final String modelName = usePartnerModel ? 'res.partner' : 'res.users';
+      final int writeId = usePartnerModel ? partnerId : userId;
 
       final result = await CompanySessionManager.callKwWithCompany({
-        'model': 'res.users',
+        'model': modelName,
         'method': 'write',
         'args': [
-          [userId],
+          [writeId],
           data,
         ],
         'kwargs': {},
       });
       return {'success': result == true, 'error': null};
     } catch (e) {
-      return {
-        'success': false,
-        'error': e.toString(),
-      };
+      return {'success': false, 'error': e.toString()};
     }
   }
 

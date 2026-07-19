@@ -337,7 +337,7 @@ class SupervisorScannerService {
         );
         return ScanResult(
           success: false,
-          message: 'Failed to record attendance in backend: $e',
+          message: 'Failed to record attendance in backend',
         );
       }
     } catch (e) {
@@ -345,7 +345,7 @@ class SupervisorScannerService {
         'Unhandled error in processBarcodeScan: $e',
         name: 'SupervisorScannerService',
       );
-      return ScanResult(success: false, message: 'Something went wrong: $e');
+      return ScanResult(success: false, message: 'Something went wrong');
     }
   }
 }

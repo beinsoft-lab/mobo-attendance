@@ -75,7 +75,7 @@ class _SupervisorBarcodeScannerPageState
     } catch (e) {
       if (mounted) {
         setState(() {
-          _scanResult = ScanResult(success: false, message: 'Error: $e');
+          _scanResult = ScanResult(success: false, message: 'Failed to scan');
         });
       }
     } finally {
@@ -284,7 +284,8 @@ class _ScanResultPanel extends StatelessWidget {
   final VoidCallback onClearResult;
 
   String catchTranslate(BuildContext context, String key) {
-    final service = Provider.of<LanguageProvider>(context, listen: false);
+    final service = Provider.of<LanguageProvider>(context, listen: true);
+    service.translate(key);
     return service.getCached(key) ?? key;
   }
 
@@ -356,7 +357,8 @@ class _ScanResultPanel extends StatelessWidget {
                     children: [
                       Text(
                         scanResult!.success
-                            ? (scanResult!.employeeName ?? 'Employee')
+                            ? (scanResult!.employeeName ??
+                                  catchTranslate(context, 'Employee'))
                             : catchTranslate(context, 'Failed to scan'),
                         style: TextStyle(
                           color: isDark ? Colors.white : Colors.black87,

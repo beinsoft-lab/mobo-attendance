@@ -526,29 +526,79 @@ class EmployeeFormService {
       if (canSeeExtraFields) {
         safeFields.addAll(['image_1920', 'employee_type', 'barcode', 'pin']);
       }
-
-      final employeeDetails = await CompanySessionManager.callKwWithCompany({
-        'model': 'hr.employee',
-        'method': 'search_read',
-        'args': [
-          [
-            ['id', '=', id],
+      dynamic employee;
+      try {
+        final employeeDetails = await CompanySessionManager.callKwWithCompany({
+          'model': 'hr.employee',
+          'method': 'search_read',
+          'args': [
+            [
+              ['id', '=', id],
+            ],
           ],
-        ],
-        'kwargs': {'fields': safeFields},
-      });
-      if (employeeDetails == null || employeeDetails.isEmpty) {
-        return null;
+          'kwargs': {'fields': safeFields},
+        });
+        if (employeeDetails == null || employeeDetails.isEmpty) {
+          return null;
+        }
+        employee = employeeDetails[0];
+
+        final categorized = await loadResumeLine(employee['resume_line_ids']);
+        final skills = await loadSkills(employee['employee_skill_ids']);
+
+        employee["resume_categories"] = categorized;
+        employee["skill_categories"] = skills;
+      } catch (e) {
+        final errText = e.toString();
+        if (errText.contains('AccessError') ||
+            errText.contains('Access Denied') ||
+            errText.contains('permission') ||
+            errText.contains('tidak tersedia')) {
+          
+          final publicFields = [
+            'id',
+            'name',
+            'work_email',
+            'work_phone',
+            'mobile_phone',
+            'parent_id',
+            'department_id',
+            'coach_id',
+            'user_id',
+            'job_id',
+            'create_date',
+            'image_1920',
+          ];
+
+          final publicDetails = await CompanySessionManager.callKwWithCompany({
+            'model': 'hr.employee.public',
+            'method': 'search_read',
+            'args': [
+              [
+                ['id', '=', id],
+              ],
+            ],
+            'kwargs': {'fields': publicFields},
+          });
+
+          if (publicDetails == null || publicDetails.isEmpty) {
+            return null;
+          }
+
+          employee = Map<String, dynamic>.from(publicDetails[0]);
+          
+          // Provide empty/default values for restricted/missing fields
+          employee['resume_line_ids'] = [];
+          employee['employee_skill_ids'] = [];
+          employee['resume_categories'] = <String, dynamic>{};
+          employee['skill_categories'] = <String, dynamic>{};
+          employee['employee_type'] = 'employee';
+          employee['barcode'] = '';
+          employee['pin'] = '';
+        } else {
+          rethrow;
+        }
       }
-      final employee = employeeDetails[0];
-
-      final categorized = await loadResumeLine(employee['resume_line_ids']);
-      final skills = await loadSkills(employee['employee_skill_ids']);
-
-      employee["resume_categories"] = categorized;
-      employee["skill_categories"] = skills;
-
-      categorized.forEach((key, value) {});
 
       return employee;
     } catch (e) {

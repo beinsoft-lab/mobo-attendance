@@ -1311,27 +1311,40 @@ class _SettingsPageState extends State<SettingsPage> {
                     : Colors.grey[200],
                 borderRadius: BorderRadius.circular(6),
               ),
-              child: DropdownButton<String>(
-                value: value,
-                items: items.map((item) {
-                  final itemValue = item[displayKey].toString();
-                  return DropdownMenuItem<String>(
-                    value: itemValue,
-                    child: Text(
-                      itemValue,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        color: isDark ? Colors.white : Colors.black87,
-                        fontSize: 12,
+              child: Builder(
+                builder: (context) {
+                  final dropdownItems = items.map((item) {
+                    final itemValue = item[displayKey].toString();
+                    return DropdownMenuItem<String>(
+                      value: itemValue,
+                      child: Text(
+                        itemValue,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          color: isDark ? Colors.white : Colors.black87,
+                          fontSize: 12,
+                        ),
                       ),
-                    ),
+                    );
+                  }).toList();
+
+                  final bool valueExists = dropdownItems.any(
+                    (item) => item.value == value,
                   );
-                }).toList(),
-                onChanged: onChanged,
-                underline: const SizedBox(),
-                dropdownColor: isDark ? Color(0xFF1F1F1F) : Colors.white,
-                isDense: true,
-                isExpanded: true,
+                  final safeValue = valueExists ? value : null;
+
+                  return DropdownButton<String>(
+                    value: safeValue,
+                    items: dropdownItems,
+                    onChanged: onChanged,
+                    underline: const SizedBox(),
+                    dropdownColor: isDark
+                        ? const Color(0xFF1F1F1F)
+                        : Colors.white,
+                    isDense: true,
+                    isExpanded: true,
+                  );
+                },
               ),
             ),
             if (_isLanguageLoading)
