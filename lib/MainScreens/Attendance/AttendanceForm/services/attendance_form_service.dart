@@ -50,26 +50,31 @@ class AttendanceFormService {
         final safeFields = ['id', 'job_id', 'work_email', 'image_1920'];
 
         if (empId != null) {
-          final employeeData = await CompanySessionManager.callKwWithCompany({
-            'model': 'hr.employee',
-            'method': 'search_read',
-            'args': [
-              [
-                ['id', '=', empId],
+          try {
+            final employeeData = await CompanySessionManager.callKwWithCompany({
+              'model': 'hr.employee',
+              'method': 'search_read',
+              'args': [
+                [
+                  ['id', '=', empId],
+                ],
               ],
-            ],
-            'kwargs': {'fields': safeFields},
-          });
+              'kwargs': {'fields': safeFields},
+            });
 
-          if (employeeData != null &&
-              employeeData is List &&
-              employeeData.isNotEmpty) {
-            final emp = employeeData[0] as Map<String, dynamic>;
-            attendanceList[0]['employee_image'] = emp['image_1920'];
-            attendanceList[0]['job'] = emp['job_id'] is List
-                ? emp['job_id'][1]
-                : null;
-            attendanceList[0]['work_email'] = emp['work_email'];
+            if (employeeData != null &&
+                employeeData is List &&
+                employeeData.isNotEmpty) {
+              final emp = employeeData[0] as Map<String, dynamic>;
+              attendanceList[0]['employee_image'] = emp['image_1920'];
+              attendanceList[0]['job'] = emp['job_id'] is List
+                  ? emp['job_id'][1]
+                  : null;
+              attendanceList[0]['work_email'] = emp['work_email'];
+            }
+          } catch (e) {
+            // Non-admin might not have permission to view other employee details.
+            // Gracefully ignore so we still load the main attendance record.
           }
         }
       }

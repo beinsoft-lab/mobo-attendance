@@ -59,8 +59,6 @@ class AttendanceDashboardService {
     }
   }
 
-
-
   /// Returns last 7 days absenteeism trend (count + employee IDs per day)
   ///
   /// Note: currently counts open attendances as "absent" which may not be accurate

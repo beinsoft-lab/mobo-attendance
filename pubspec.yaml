@@ -108,7 +108,24 @@ flutter:
 
   # To add assets to your application, add an assets section, like this:
   assets:
-    - assets/
+    # Runtime assets only. Keep README screenshots under assets/git/ out of
+    # Android and iOS application bundles.
+    - assets/1.jpg
+    - assets/1ios.jpg
+    - assets/2.jpg
+    - assets/2ios.jpg
+    - assets/3.jpg
+    - assets/3ios.jpg
+    - assets/Attendance.mp4
+    - assets/Error_404.json
+    - assets/attendance-icon.png
+    - assets/background.png
+    - assets/empty_ghost.json
+    - assets/facebook.png
+    - assets/icon.png
+    - assets/instagram.png
+    - assets/linkedin.png
+    - assets/youtube.png
   #   - images/a_dot_burr.jpeg
   #   - images/a_dot_ham.jpeg
 

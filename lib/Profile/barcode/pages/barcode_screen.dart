@@ -6,7 +6,9 @@ import 'package:hugeicons/hugeicons.dart';
 import 'package:loading_animation_widget/loading_animation_widget.dart';
 import 'package:screen_brightness/screen_brightness.dart';
 import '../../../CommonWidgets/core/language/translate_widget.dart';
+import '../../../CommonWidgets/core/providers/language_provider.dart';
 import '../../../CommonWidgets/core/providers/license_provider.dart';
+import 'package:provider/provider.dart';
 import '../bloc/barcode_bloc.dart';
 import '../bloc/barcode_event.dart';
 import '../bloc/barcode_state.dart';
@@ -47,6 +49,12 @@ class _BarcodeScreenState extends State<BarcodeScreen> {
     );
     _resetBrightness();
     super.dispose();
+  }
+
+  String catchTranslate(BuildContext context, String key) {
+    final service = Provider.of<LanguageProvider>(context, listen: false);
+    service.translate(key);
+    return service.getCached(key) ?? key;
   }
 
   Future<void> _setMaxBrightness() async {
@@ -204,7 +212,7 @@ class _BarcodeScreenState extends State<BarcodeScreen> {
                       licenseProvider.barcodeScanDaysRemaining != null) ...[
                     const SizedBox(height: 8),
                     Text(
-                      'Trial: ${licenseProvider.barcodeScanDaysRemaining} days remaining',
+                      '${catchTranslate(context, 'Trial')}: ${licenseProvider.barcodeScanDaysRemaining} ${catchTranslate(context, 'days remaining')}',
                       style: const TextStyle(
                         fontSize: 13,
                         color: Colors.red,

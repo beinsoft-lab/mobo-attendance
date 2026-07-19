@@ -28,8 +28,8 @@ class EmployeeCreateBloc
   late EmployeeCreateService _service;
 
   EmployeeCreateBloc({EmployeeCreateService? service})
-      : _service = service ?? EmployeeCreateService(),
-        super(EmployeeCreateState(dropdownFocusNode: FocusNode())) {
+    : _service = service ?? EmployeeCreateService(),
+      super(EmployeeCreateState(dropdownFocusNode: FocusNode())) {
     on<InitializeCreateEmployee>(_onInitialize);
     on<UpdateName>(_onUpdateName);
     on<UpdateWorkEmail>(_onUpdateWorkEmail);
@@ -155,10 +155,7 @@ class EmployeeCreateBloc
   }
 
   /// Resets the form to initial empty/default state while preserving loaded dropdown lists.
-  void _onResetForm(
-      ResetForm event,
-      Emitter<EmployeeCreateState> emit,
-      ) {
+  void _onResetForm(ResetForm event, Emitter<EmployeeCreateState> emit) {
     emit(
       EmployeeCreateState(
         dropdownFocusNode: FocusNode(),
@@ -786,7 +783,6 @@ class EmployeeCreateBloc
           ),
         );
         ReviewService().trackSignificantEvent();
-
       } else {
         String errorMsg = "Failed to create employee";
 
@@ -801,7 +797,12 @@ class EmployeeCreateBloc
         emit(state.copyWith(errorMessage: errorMsg, isSaving: false));
       }
     } catch (e) {
-      emit(state.copyWith(errorMessage: "Something went wrong, please try again later", isSaving: false));
+      emit(
+        state.copyWith(
+          errorMessage: "Something went wrong, please try again later",
+          isSaving: false,
+        ),
+      );
     }
   }
 }

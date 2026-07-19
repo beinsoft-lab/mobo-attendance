@@ -274,6 +274,8 @@ class _AttendanceFormPageState extends State<AttendanceFormPage> {
               Future.delayed(const Duration(seconds: 3), () {
                 ReviewService().checkAndShowRating(context);
               });
+            } else if (state is AttendanceFormError) {
+              CustomSnackbar.showError(context, state.message);
             }
           },
           builder: (context, state) {
@@ -282,9 +284,40 @@ class _AttendanceFormPageState extends State<AttendanceFormPage> {
               return ShimmerEmployeeDetails(isDark: isDark);
             }
             if (state is AttendanceFormError) {
-              CustomSnackbar.showError(context, state.message);
+              return Center(
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 16.0,
+                    vertical: 8.0,
+                  ),
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Icon(
+                        Icons.warning_amber_rounded,
+                        color: Colors.amber,
+                        size: 36,
+                      ),
+                      const SizedBox(height: 12),
+                      Text(
+                        catchTranslate(context, state.message),
+                        textAlign: TextAlign.center,
+                        style: TextStyle(
+                          color: isDark ? Colors.red[300] : Colors.red[700],
+                          fontSize: 14,
+                          fontWeight: FontWeight.w500,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              );
             }
-            final loadedState = state as AttendanceFormLoaded;
+            if (state is! AttendanceFormLoaded) {
+              return ShimmerEmployeeDetails(isDark: isDark);
+            }
+            final loadedState = state;
             final record = loadedState.record;
 
             /// Mapping between attendance modes and their labels
