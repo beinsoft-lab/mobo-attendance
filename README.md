@@ -88,14 +88,32 @@ Mobo Attendance is built using modern technologies to ensure reliability and per
 
 3. **Run the application**
    ```bash
-   flutter run
+   flutter run --dart-define-from-file=.env
    ```
 
 ## Configuration
 
-1. **Server Connection**: Upon first launch, enter your Odoo server URL and database name.
-2. **Authentication**: Log in using your Odoo credentials. Biometric login can be enabled from
-   settings.
+1. **Company Identity**: Build the APK with `CLIENT_KEY` and
+   `LICENSE_API_BASE_URL` using `--dart-define-from-file=.env`.
+2. **Server Connection**: The app fetches the locked Odoo origin and database
+   from `GET /api/v1/app/bootstrap`. It revalidates the same configuration
+   immediately before each credential login, so an open login form uses backend
+   connection changes without requiring a refresh. Users cannot edit these
+   values.
+3. **Authentication**: Users log in directly to Odoo with their username and
+   password. Odoo credentials are never sent to the Mobo Trials API.
+
+Run locally with the company configuration:
+
+```bash
+flutter run --dart-define-from-file=.env
+```
+
+Build a release APK with the same configuration:
+
+```bash
+flutter build apk --release --dart-define-from-file=.env
+```
 
 ## License
 

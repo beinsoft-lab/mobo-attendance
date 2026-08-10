@@ -5,7 +5,6 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:hugeicons/hugeicons.dart';
 import 'package:loading_animation_widget/loading_animation_widget.dart';
 import 'package:mobo_attendance/LoginPages/login/models/session_model.dart';
-import 'package:mobo_attendance/Profile/configuration/pages/SwitchAccount/server_url_screen.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -76,9 +75,7 @@ class _SwitchCredentialsScreenState extends State<SwitchCredentialsScreen> {
   Future<void> _loadPreviousSessionData() async {
     final prefs = await SharedPreferences.getInstance();
 
-    if (widget.session != null &&
-        widget.session.sessionId != null &&
-        widget.session.sessionId!.isNotEmpty) {
+    if (widget.session.sessionId.isNotEmpty) {
       _hadPreviousSession = true;
       _previousUrl = prefs.getString('url');
       _previousDatabase = prefs.getString('database');
@@ -193,6 +190,7 @@ class _SwitchCredentialsScreenState extends State<SwitchCredentialsScreen> {
         // Check if required modules (Attendance) are installed
         final checker = AppInstallCheck();
         final isInstalled = await checker.checkRequiredModules();
+        if (!mounted) return;
 
         final motionProvider = Provider.of<MotionProvider>(
           context,
@@ -217,23 +215,46 @@ class _SwitchCredentialsScreenState extends State<SwitchCredentialsScreen> {
           if (_hadPreviousSession &&
               _previousUrl != null &&
               _previousDatabase != null) {
+            final previousSession = widget.session;
             await prefs.setString('url', _previousUrl!);
             await prefs.setString('database', _previousDatabase!);
             await prefs.setString('sessionId', _previousSessionId!);
-            await prefs.setString('userName', widget.session.userName!);
-            await prefs.setString('userLogin', widget.session.userLogin!);
-            await prefs.setInt('userId', widget.session.userId!);
-            await prefs.setString('serverVersion', widget.session.serverVersion!);
-            await prefs.setString('userLang', widget.session.userLang!);
-            await prefs.setInt('partnerId', widget.session.partnerId!);
-            await prefs.setString('userTimezone', widget.session.userTimezone!);
-            await prefs.setInt('companyId', widget.session.companyId!);
-            await prefs.setString('company_name', widget.session.companyName!);
-            await prefs.setBool('isSystem', widget.session.isSystem);
-            await prefs.setInt('version', widget.session.version!);
+            if (previousSession.userName case final value?) {
+              await prefs.setString('userName', value);
+            }
+            if (previousSession.userLogin case final value?) {
+              await prefs.setString('userLogin', value);
+            }
+            if (previousSession.userId case final value?) {
+              await prefs.setInt('userId', value);
+            }
+            if (previousSession.serverVersion case final value?) {
+              await prefs.setString('serverVersion', value);
+            }
+            if (previousSession.userLang case final value?) {
+              await prefs.setString('userLang', value);
+            }
+            if (previousSession.partnerId case final value?) {
+              await prefs.setInt('partnerId', value);
+            }
+            if (previousSession.userTimezone case final value?) {
+              await prefs.setString('userTimezone', value);
+            }
+            if (previousSession.companyId case final value?) {
+              await prefs.setInt('companyId', value);
+            }
+            if (previousSession.companyName case final value?) {
+              await prefs.setString('company_name', value);
+            }
+            await prefs.setBool('isSystem', previousSession.isSystem);
+            if (previousSession.version case final value?) {
+              await prefs.setInt('version', value);
+            }
             await prefs.setStringList(
               'allowed_company_ids',
-              widget.session.allowedCompanyIds.map((e) => e.toString()).toList(),
+              previousSession.allowedCompanyIds
+                  .map((e) => e.toString())
+                  .toList(),
             );
 
             await CompanySessionManager.clearSessionCache();
@@ -242,25 +263,17 @@ class _SwitchCredentialsScreenState extends State<SwitchCredentialsScreen> {
 
             AppShutdownManager.resetAllBlocs();
 
-            Navigator.push(
-              context,
-              MaterialPageRoute(
-                builder: (context) => ServerUrlScreen(
-                  serverUrl: _previousUrl!,
-                  database: _previousDatabase!,
-                  session: widget.session
-                ),
-              ),
-            );
+            if (!mounted) return;
+            final navigator = Navigator.of(context);
+            navigator.pop();
 
-            // Show warning dialog in login context
-            if (context.mounted) {
-              showModuleMissingDialog(context);
-            }
+            // Show the warning on the restored account route.
+            showModuleMissingDialog(navigator.context);
             return;
           }
         } else {
           // Success → reload blocs and go to main app
+          if (!mounted) return;
           AppBootstrapper.reloadAppBlocs(context);
           Navigator.pushAndRemoveUntil(
             context,
@@ -281,20 +294,19 @@ class _SwitchCredentialsScreenState extends State<SwitchCredentialsScreen> {
       if (errorStr.contains('two factor') ||
           errorStr.contains('2fa') ||
           errorStr.contains('null')) {
-        if (context.mounted) {
-          Navigator.push(
-            context,
-            MaterialPageRoute(
-              builder: (_) => TotpPage(
-                protocol: widget.protocol,
-                serverUrl: widget.serverUrl,
-                database: widget.database,
-                username: _usernameController.text.trim(),
-                password: _passwordController.text.trim(),
-              ),
+        if (!mounted) return;
+        Navigator.push(
+          context,
+          MaterialPageRoute(
+            builder: (_) => TotpPage(
+              protocol: widget.protocol,
+              serverUrl: widget.serverUrl,
+              database: widget.database,
+              username: _usernameController.text.trim(),
+              password: _passwordController.text.trim(),
             ),
-          );
-        }
+          ),
+        );
         return;
       }
       if (mounted) setState(() => _errorMessage = _mapError(e));

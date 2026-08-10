@@ -17,34 +17,32 @@ class TogglePasswordVisibility extends CredentialsEvent {}
 
 /// Event triggered when user submits login form.
 ///
-/// Contains all required login parameters:
-/// • server protocol (http / https)
-/// • server URL
-/// • database name
-/// • username
-/// • password
-/// • BuildContext (used for navigation like TOTP flow)
-///
-/// This event starts authentication process in CredentialsBloc.
+/// Carries one validated bootstrap configuration so the Odoo URL and database
+/// cannot come from different revisions. Credentials remain in memory only for
+/// the active authentication attempt.
 class SubmitLogin extends CredentialsEvent {
+  /// Context used only for mounted-safe TOTP navigation.
   final BuildContext context;
-  final String protocol;
-  final String url;
-  final String database;
+
+  /// Last validated connection displayed by the credential form.
+  final BootstrapConfig bootstrapConfig;
+
+  /// Odoo login identifier entered by the user.
   final String username;
+
+  /// Odoo password entered by the user.
   final String password;
 
+  /// Creates a typed login submission for one company connection.
   const SubmitLogin({
     required this.context,
-    required this.protocol,
-    required this.url,
-    required this.database,
+    required this.bootstrapConfig,
     required this.username,
     required this.password,
   });
 
   @override
-  List<Object?> get props => [context, protocol, url, database, username, password];
+  List<Object?> get props => [context, bootstrapConfig, username];
 }
 
 /// Event used to clear existing error message from state.

@@ -1,101 +1,188 @@
-import 'package:flutter_test/flutter_test.dart';
 import 'package:bloc_test/bloc_test.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:mobo_attendance/LoginPages/bootstrap/models/bootstrap_config.dart';
+import 'package:mobo_attendance/LoginPages/bootstrap/services/bootstrap_cache_service.dart';
+import 'package:mobo_attendance/LoginPages/bootstrap/services/bootstrap_service.dart';
 import 'package:mobo_attendance/LoginPages/login/bloc/login_bloc.dart';
-import 'package:mobo_attendance/LoginPages/login/services/network_service.dart';
 import 'package:mocktail/mocktail.dart';
 
-class MockNetworkService extends Mock implements NetworkService {}
+class MockBootstrapService extends Mock implements BootstrapService {}
+
+class MockBootstrapCacheService extends Mock implements BootstrapCacheService {}
 
 void main() {
-  late MockNetworkService mockNetworkService;
-  TestWidgetsFlutterBinding.ensureInitialized();
+  late MockBootstrapService bootstrapService;
+  late MockBootstrapCacheService cacheService;
+  late BootstrapConfig config;
 
-  setUp(() {
-    mockNetworkService = MockNetworkService();
+  setUpAll(() {
+    registerFallbackValue(
+      BootstrapConfig(
+        clientName: 'Fallback',
+        odooBaseUrl: 'https://fallback.example.com',
+        odooDatabase: 'fallback',
+        configVersion: 1,
+        configUpdatedAt: DateTime.utc(2026),
+        serverTime: DateTime.utc(2026),
+      ),
+    );
   });
 
-  group('LoginBloc - Fetch Databases', () {
-    blocTest(
-      'Emits loading states and db list when fetch database succeeds',
+  setUp(() {
+    bootstrapService = MockBootstrapService();
+    cacheService = MockBootstrapCacheService();
+    config = BootstrapConfig(
+      clientName: 'PT Test',
+      odooBaseUrl: 'https://attendance.example.com',
+      odooDatabase: 'attendance_prod',
+      configVersion: 2,
+      configUpdatedAt: DateTime.utc(2026, 8, 8),
+      serverTime: DateTime.utc(2026, 8, 8, 1),
+    );
+    when(() => bootstrapService.close()).thenReturn(null);
+  });
+
+  group('LoginBloc bootstrap flow', () {
+    blocTest<LoginBloc, LoginState>(
+      'caches a fresh response and exposes credentials',
       build: () {
-        when(
-          () => mockNetworkService.fetchDatabaseList(any()),
-        ).thenAnswer((_) async => ['db1', 'db2']);
-        return LoginBloc(service: mockNetworkService);
+        when(() => bootstrapService.fetch()).thenAnswer((_) async => config);
+        when(() => cacheService.save(any())).thenAnswer((_) async {});
+        return LoginBloc(
+          bootstrapService: bootstrapService,
+          cacheService: cacheService,
+        );
       },
-      act: (bloc) => bloc.add(FetchDatabases('https://demo.odoo.com')),
+      act: (bloc) => bloc.add(const BootstrapRequested()),
       expect: () => [
-        isA<LoginState>()
-            .having((s) => s.isLoading, 'isLoading', true)
-            .having((s) => s.errorMessage, 'errorMessage', ""),
-        isA<LoginState>()
-            .having((s) => s.isLoading, 'isLoading', true)
-            .having((s) => s.databases, 'databases', ['db1', 'db2']),
-        isA<LoginState>()
-            .having((s) => s.isLoading, 'isLoading', false)
-            .having((s) => s.databases, 'databases', ['db1', 'db2']),
+        const LoginState(status: LoginBootstrapStatus.loading),
+        LoginState(status: LoginBootstrapStatus.ready, config: config),
       ],
       verify: (_) {
-        verify(() => mockNetworkService.fetchDatabaseList(any())).called(1);
+        verify(() => bootstrapService.fetch()).called(1);
+        verify(() => cacheService.save(config)).called(1);
       },
     );
 
-    blocTest(
-      'Emits loading states and empty list when fetch database succeeds with empty',
+    blocTest<LoginBloc, LoginState>(
+      'uses last-known-good configuration for a temporary failure',
       build: () {
         when(
-          () => mockNetworkService.fetchDatabaseList(any()),
-        ).thenAnswer((_) async => []);
-        return LoginBloc(service: mockNetworkService);
+          () => bootstrapService.fetch(),
+        ).thenThrow(const BootstrapException(BootstrapFailureKind.network));
+        when(() => cacheService.read()).thenAnswer((_) async => config);
+        return LoginBloc(
+          bootstrapService: bootstrapService,
+          cacheService: cacheService,
+        );
       },
-      act: (bloc) => bloc.add(FetchDatabases('https://demo.odoo.com')),
+      act: (bloc) => bloc.add(const BootstrapRequested()),
       expect: () => [
-        isA<LoginState>()
-            .having((s) => s.isLoading, 'isLoading', true)
-            .having((s) => s.errorMessage, 'errorMessage', ""),
-        isA<LoginState>()
-            .having((s) => s.isLoading, 'isLoading', true)
-            .having((s) => s.showManualDbInput, 'showManualDbInput', true)
-            .having((s) => s.databases, 'databases', []),
-        isA<LoginState>()
-            .having((s) => s.isLoading, 'isLoading', false)
-            .having((s) => s.databases, 'databases', []),
+        const LoginState(status: LoginBootstrapStatus.loading),
+        LoginState(
+          status: LoginBootstrapStatus.readyFromCache,
+          config: config,
+          message:
+              'Unable to refresh company settings. Using the last saved configuration.',
+        ),
       ],
       verify: (_) {
-        verify(() => mockNetworkService.fetchDatabaseList(any())).called(1);
+        verify(() => cacheService.read()).called(1);
       },
     );
 
-    blocTest(
-      'Emits loading states and error message when fetch database throws an exception',
+    blocTest<LoginBloc, LoginState>(
+      'does not use cache when the client is inactive or unknown',
       build: () {
-        when(
-          () => mockNetworkService.fetchDatabaseList(any()),
-        ).thenThrow(Exception('Network Error'));
-        return LoginBloc(service: mockNetworkService);
+        when(() => bootstrapService.fetch()).thenThrow(
+          const BootstrapException(
+            BootstrapFailureKind.clientUnavailable,
+            statusCode: 404,
+          ),
+        );
+        return LoginBloc(
+          bootstrapService: bootstrapService,
+          cacheService: cacheService,
+        );
       },
-      act: (bloc) => bloc.add(FetchDatabases('https://demo.odoo.com')),
+      act: (bloc) => bloc.add(const BootstrapRequested()),
       expect: () => [
-        isA<LoginState>()
-            .having((s) => s.isLoading, 'isLoading', true)
-            .having((s) => s.errorMessage, 'errorMessage', ""),
-        isA<LoginState>()
-            .having((s) => s.isLoading, 'isLoading', true)
-            .having(
-              (s) => s.errorMessage,
-          'errorMessage',
-          "Network connection failed. Please check your internet connection.",
-        ),
-        isA<LoginState>()
-            .having((s) => s.isLoading, 'isLoading', false)
-            .having(
-              (s) => s.errorMessage,
-          'errorMessage',
-          "Network connection failed. Please check your internet connection.",
+        const LoginState(status: LoginBootstrapStatus.loading),
+        const LoginState(
+          status: LoginBootstrapStatus.failure,
+          message:
+              'This application is not registered or has been disabled. Please contact your administrator.',
         ),
       ],
       verify: (_) {
-        verify(() => mockNetworkService.fetchDatabaseList(any())).called(1);
+        verifyNever(() => cacheService.read());
+      },
+    );
+
+    blocTest<LoginBloc, LoginState>(
+      'shows a retryable error when network and cache are unavailable',
+      build: () {
+        when(
+          () => bootstrapService.fetch(),
+        ).thenThrow(const BootstrapException(BootstrapFailureKind.network));
+        when(() => cacheService.read()).thenAnswer((_) async => null);
+        return LoginBloc(
+          bootstrapService: bootstrapService,
+          cacheService: cacheService,
+        );
+      },
+      act: (bloc) => bloc.add(const BootstrapRequested()),
+      expect: () => [
+        const LoginState(status: LoginBootstrapStatus.loading),
+        const LoginState(
+          status: LoginBootstrapStatus.failure,
+          message:
+              'Unable to load company settings. Check your connection and try again.',
+        ),
+      ],
+    );
+
+    blocTest<LoginBloc, LoginState>(
+      'blocks an immediate retry while Retry-After is active',
+      build: () {
+        when(() => bootstrapService.fetch()).thenThrow(
+          const BootstrapException(
+            BootstrapFailureKind.rateLimited,
+            statusCode: 429,
+            retryAfterSeconds: 30,
+          ),
+        );
+        when(() => cacheService.read()).thenAnswer((_) async => null);
+        return LoginBloc(
+          bootstrapService: bootstrapService,
+          cacheService: cacheService,
+        );
+      },
+      act: (bloc) async {
+        bloc.add(const BootstrapRequested());
+        await Future<void>.delayed(Duration.zero);
+        bloc.add(const BootstrapRetried());
+      },
+      expect: () => [
+        const LoginState(status: LoginBootstrapStatus.loading),
+        const LoginState(
+          status: LoginBootstrapStatus.failure,
+          message: 'Too many requests. Please wait a moment and try again.',
+        ),
+        isA<LoginState>()
+            .having(
+              (state) => state.status,
+              'status',
+              LoginBootstrapStatus.failure,
+            )
+            .having(
+              (state) => state.message,
+              'message',
+              startsWith('Too many requests. Please try again in '),
+            ),
+      ],
+      verify: (_) {
+        verify(() => bootstrapService.fetch()).called(1);
       },
     );
   });

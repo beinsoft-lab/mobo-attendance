@@ -12,9 +12,10 @@ import '../../../CommonWidgets/core/company/session/company_session_manager.dart
 import '../../../CommonWidgets/core/language/translate_widget.dart';
 import '../../../CommonWidgets/core/providers/language_provider.dart';
 import '../../../CommonWidgets/core/providers/motion_provider.dart';
+import '../../../CommonWidgets/shared/widgets/snackbar.dart';
 import '../../../CommonWidgets/globals.dart';
+import '../../../LoginPages/bootstrap/services/bootstrap_cache_service.dart';
 import '../../../LoginPages/credetials/services/storage_service.dart';
-import '../../../LoginPages/login/bloc/login_bloc.dart';
 import '../../../MainScreens/AppBars/pages/common_app_bar.dart';
 import '../../../MainScreens/AppBars/services/app_bootstrapper.dart';
 import '../../profile/pages/profile_form.dart';
@@ -22,7 +23,7 @@ import '../../settings/pages/settings.dart';
 import '../bloc/configuration_bloc.dart';
 import '../bloc/configuration_event.dart';
 import '../bloc/configuration_state.dart';
-import '../pages/SwitchAccount/server_url_screen.dart';
+import '../pages/SwitchAccount/switch_credentials_screen.dart';
 import '../widgets/logout_dialog.dart';
 import '../../barcode/pages/barcode_screen.dart';
 
@@ -48,6 +49,7 @@ class ConfigurationView extends StatefulWidget {
   final Future<void> Function()? refreshProfile;
 
   const ConfigurationView({
+    super.key,
     required this.profileImageBytes,
     required this.userName,
     required this.mail,
@@ -716,21 +718,31 @@ class ConfigurationViewState extends State<ConfigurationView> {
                       width: double.infinity,
                       child: ElevatedButton.icon(
                         onPressed: () async {
-                          final prefs = await SharedPreferences.getInstance();
-                          final url = prefs.getString('url') ?? '';
-                          final database = prefs.getString('database') ?? '';
+                          final bootstrapConfig = await BootstrapCacheService()
+                              .read();
                           final session =
                               await CompanySessionManager.getCurrentSession();
-                          Navigator.pop(context);
+
+                          if (!context.mounted) return;
+                          if (bootstrapConfig == null || session == null) {
+                            CustomSnackbar.showError(
+                              context,
+                              'Company settings are unavailable. Please log out and try again.',
+                            );
+                            return;
+                          }
+
+                          final connectionUri = Uri.parse(
+                            bootstrapConfig.odooBaseUrl,
+                          );
                           Navigator.of(context).push(
                             MaterialPageRoute(
-                              builder: (_) => BlocProvider(
-                                create: (context) => LoginBloc(),
-                                child: ServerUrlScreen(
-                                  serverUrl: url,
-                                  database: database,
-                                  session: session!,
-                                ),
+                              builder: (_) => SwitchCredentialsScreen(
+                                serverUrl: bootstrapConfig.odooBaseUrl,
+                                database: bootstrapConfig.odooDatabase,
+                                protocol: '${connectionUri.scheme}://',
+                                urlInput: connectionUri.authority,
+                                session: session,
                               ),
                             ),
                           );

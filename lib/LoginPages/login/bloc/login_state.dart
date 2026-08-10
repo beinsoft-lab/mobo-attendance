@@ -1,79 +1,34 @@
-/// Represents the current state of LoginBloc.
-///
-/// Stores:
-/// - Selected protocol
-/// - Server URL
-/// - Available database list
-/// - Selected database
-/// - Loading status
-/// - Error messages
-/// - URL suggestions and history
-/// - Manual database input visibility
 part of 'login_bloc.dart';
 
-/// Holds login screen state data.
-///
-/// Uses Equatable for state comparison in BLoC.
-class LoginState extends Equatable {
-  final String protocol;
-  final String url;
-  final List<String> databases;
-  final String? selectedDatabase;
-  final bool isLoading;
-  final String? errorMessage;
-  final List<String> urlSuggestions;
-  final Map<String, Map<String, String>> urlHistory;
-  final bool showManualDbInput;
+/// Lifecycle states for resolving a company connection before Odoo login.
+enum LoginBootstrapStatus { initial, loading, ready, readyFromCache, failure }
 
-  /// Creates LoginState with default values.
+/// Holds the bootstrap result and safe user-facing login message.
+class LoginState extends Equatable {
+  /// Creates an immutable login bootstrap state.
   const LoginState({
-    this.protocol = 'https://',
-    this.url = '',
-    this.databases = const [],
-    this.selectedDatabase,
-    this.isLoading = false,
-    this.errorMessage,
-    this.urlSuggestions = const [],
-    this.urlHistory = const {},
-    this.showManualDbInput = false,
+    this.status = LoginBootstrapStatus.initial,
+    this.config,
+    this.message,
   });
 
-  /// Creates a new LoginState by updating only provided values.
-  LoginState copyWith({
-    String? protocol,
-    String? url,
-    List<String>? databases,
-    String? selectedDatabase,
-    bool? isLoading,
-    String? errorMessage,
-    List<String>? urlSuggestions,
-    Map<String, Map<String, String>>? urlHistory,
-    bool? showManualDbInput,
-  }) {
-    return LoginState(
-      protocol: protocol ?? this.protocol,
-      url: url ?? this.url,
-      databases: databases ?? this.databases,
-      selectedDatabase: selectedDatabase ?? this.selectedDatabase,
-      isLoading: isLoading ?? this.isLoading,
-      errorMessage: errorMessage ?? this.errorMessage,
-      urlSuggestions: urlSuggestions ?? this.urlSuggestions,
-      urlHistory: urlHistory ?? this.urlHistory,
-      showManualDbInput: showManualDbInput ?? this.showManualDbInput,
-    );
-  }
+  /// Current bootstrap lifecycle status.
+  final LoginBootstrapStatus status;
 
-  /// Used by Equatable to compare state changes.
+  /// Validated connection available in ready states.
+  final BootstrapConfig? config;
+
+  /// Friendly warning or blocking error displayed by the login UI.
+  final String? message;
+
+  /// Whether a bootstrap request is currently active.
+  bool get isLoading => status == LoginBootstrapStatus.loading;
+
+  /// Whether credentials can be submitted with a validated connection.
+  bool get isReady =>
+      status == LoginBootstrapStatus.ready ||
+      status == LoginBootstrapStatus.readyFromCache;
+
   @override
-  List<Object?> get props => [
-    protocol,
-    url,
-    databases,
-    selectedDatabase,
-    isLoading,
-    errorMessage,
-    urlSuggestions,
-    urlHistory,
-    showManualDbInput
-  ];
+  List<Object?> get props => [status, config, message];
 }

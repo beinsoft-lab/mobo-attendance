@@ -84,17 +84,4 @@ class LicenseProvider extends ChangeNotifier {
       notifyListeners();
     }
   }
-
-  /// Updates API configuration and performs a fresh verification.
-  Future<void> updateConfig(String baseUrl, String clientKey) async {
-    await _licenseService.setBaseUrl(baseUrl);
-    await _licenseService.setClientKey(clientKey);
-    await _licenseService.clearCachedLicense();
-
-    _licenseCheckResult = null;
-    _errorMessage = null;
-    notifyListeners();
-
-    await verifyLicense();
-  }
 }

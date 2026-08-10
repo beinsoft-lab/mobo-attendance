@@ -5,6 +5,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../../../LoginPages/credetials/services/auth_service.dart';
 import '../../../../LoginPages/credetials/services/storage_service.dart';
+import '../../../../LoginPages/bootstrap/services/bootstrap_cache_service.dart';
 import '../../../../LoginPages/login/models/session_model.dart';
 import '../../security/secure_storage_service.dart';
 import '../services/connectivity_service.dart';
@@ -809,6 +810,8 @@ class CompanySessionManager {
       final urlHistory = prefs.getStringList('urlHistory') ?? [];
       final hasSeenGetStarted = prefs.getBool('hasSeenGetStarted') ?? false;
       final biometricEnabled = prefs.getBool('biometricEnabled') ?? false;
+      final cacheService = BootstrapCacheService();
+      final bootstrapCache = await cacheService.captureForSessionClear();
 
       /// Clear all shared preferences.
       await prefs.clear();
@@ -818,6 +821,7 @@ class CompanySessionManager {
       await prefs.setStringList('urlHistory', urlHistory);
       await prefs.setBool('hasSeenGetStarted', hasSeenGetStarted);
       await prefs.setBool('biometricEnabled', biometricEnabled);
+      await cacheService.restoreAfterSessionClear(bootstrapCache);
 
       /// Clear runtime state.
       ConnectivityService.instance.setCurrentServerUrl(null);

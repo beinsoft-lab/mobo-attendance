@@ -1,3 +1,5 @@
+import 'dart:developer' as dev;
+
 import 'package:flutter/material.dart';
 import 'package:loading_animation_widget/loading_animation_widget.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -9,6 +11,7 @@ import '../../../CommonWidgets/core/security/secure_storage_service.dart';
 import '../../../CommonWidgets/globals.dart';
 import '../../../CommonWidgets/shared/widgets/snackbar.dart';
 import '../../../LoginPages/credetials/services/storage_service.dart';
+import '../../../LoginPages/bootstrap/services/bootstrap_cache_service.dart';
 import '../services/app_shutdown_manager.dart';
 
 /// Confirmation dialog shown when user taps "Logout".
@@ -22,10 +25,10 @@ import '../services/app_shutdown_manager.dart';
 class LogoutDialog extends StatefulWidget {
   final StorageService storageService;
 
-  const LogoutDialog({required this.storageService});
+  const LogoutDialog({super.key, required this.storageService});
 
   @override
-  _LogoutDialogState createState() => _LogoutDialogState();
+  State<LogoutDialog> createState() => _LogoutDialogState();
 }
 
 class _LogoutDialogState extends State<LogoutDialog> {
@@ -56,10 +59,7 @@ class _LogoutDialogState extends State<LogoutDialog> {
           SizedBox(height: 15),
           tr(
             'Are you sure you want to log out? Your session will be ended.',
-            style: TextStyle(
-              fontWeight: FontWeight.normal,
-              fontSize: 15,
-            ),
+            style: TextStyle(fontWeight: FontWeight.normal, fontSize: 15),
           ),
         ],
       ),
@@ -115,10 +115,10 @@ class _LogoutDialogState extends State<LogoutDialog> {
                 ),
                 child: isLogoutLoading
                     ? const CircularProgressIndicator(color: Colors.white)
-                    :  tr(
-                  'Log Out',
-                  style: TextStyle(fontWeight: FontWeight.w600),
-                ),
+                    : tr(
+                        'Log Out',
+                        style: TextStyle(fontWeight: FontWeight.w600),
+                      ),
               ),
             ),
           ],
@@ -139,10 +139,11 @@ class _LogoutDialogState extends State<LogoutDialog> {
   /// 9. Navigates to login screen and removes previous routes
   /// 10. Shows success snackbar
   Future<void> _performLogout(BuildContext context) async {
-    setState(() => isLogoutLoading = true);
+    if (isLogoutLoading) return;
+    if (mounted) setState(() => isLogoutLoading = true);
+    var loadingOverlayVisible = false;
 
-    // Show non-dismissible loading overlay
-    showDialog(
+    showDialog<void>(
       context: context,
       barrierDismissible: false,
       builder: (_) {
@@ -164,10 +165,7 @@ class _LogoutDialogState extends State<LogoutDialog> {
                 const SizedBox(height: 20),
                 tr(
                   "Logging out...",
-                  style: TextStyle(
-                    fontSize: 18,
-                    fontWeight: FontWeight.w600,
-                  ),
+                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.w600),
                 ),
                 const SizedBox(height: 8),
                 tr(
@@ -181,44 +179,55 @@ class _LogoutDialogState extends State<LogoutDialog> {
         );
       },
     );
+    loadingOverlayVisible = true;
 
-    // Artificial delay to ensure user sees loading (UX polish)
-    await Future.delayed(const Duration(seconds: 2));
+    try {
+      ConnectivityService.instance.setCurrentServerUrl(null);
 
-    // ── Clear runtime state ──────────────────────────────────────────────────
-    ConnectivityService.instance.setCurrentServerUrl(null);
+      final prefs = await SharedPreferences.getInstance();
+      final urlHistory = prefs.getStringList('urlHistory') ?? [];
+      final isGetStarted = prefs.getBool('hasSeenGetStarted') ?? false;
+      final biometricEnabled = prefs.getBool('biometricEnabled') ?? false;
+      final languageCode = prefs.getString('languageCode') ?? 'en';
+      final cacheService = BootstrapCacheService();
+      final bootstrapCache = await cacheService.captureForSessionClear();
 
-    // ── Preserve essential user preferences ──────────────────────────────────
-    final prefs = await SharedPreferences.getInstance();
-    List<String> urlHistory = prefs.getStringList('urlHistory') ?? [];
-    bool isGetStarted = prefs.getBool('hasSeenGetStarted') ?? false;
-    bool _biometricEnabled = prefs.getBool('biometricEnabled') ?? false;
-    final languageCode = prefs.getString('languageCode') ?? 'en';
+      await prefs.clear();
+      await prefs.setString('languageCode', languageCode);
+      await prefs.setStringList('urlHistory', urlHistory);
+      await prefs.setBool('hasSeenGetStarted', isGetStarted);
+      await prefs.setBool('biometricEnabled', biometricEnabled);
+      await cacheService.restoreAfterSessionClear(bootstrapCache);
 
-    // Clear everything else
-    await prefs.clear();
+      await widget.storageService.clearAccounts();
+      await CompanySessionManager.clearSessionCache();
+      await SecureStorageService().deleteAllPasswords();
+      AppShutdownManager.resetAllBlocs();
 
-    // Restore preserved values
-    await prefs.setString('languageCode', languageCode);
-    await prefs.setStringList('urlHistory', urlHistory);
-    await prefs.setBool('hasSeenGetStarted', isGetStarted);
-    await prefs.setBool('biometricEnabled', _biometricEnabled);
-
-    // ── Clear secure storage and accounts ────────────────────────────────────
-    await widget.storageService.clearAccounts();
-    await CompanySessionManager.clearSessionCache();
-    await SecureStorageService().deleteAllPasswords();
-
-    // ── Shut down all major BLoCs ────────────────────────────────────────────
-    AppShutdownManager.resetAllBlocs();
-
-    // ── Navigate to login and clean stack ────────────────────────────────────
-    if (context.mounted) {
-      Navigator.pop(context);
+      if (!context.mounted) return;
+      if (loadingOverlayVisible) {
+        Navigator.of(context, rootNavigator: true).pop();
+        loadingOverlayVisible = false;
+      }
       Navigator.pushNamedAndRemoveUntil(context, '/login', (route) => false);
-      CustomSnackbar.showSuccess(context, 'Logged out successfully');
+    } catch (error, stackTrace) {
+      dev.log(
+        'logout_failed type=${error.runtimeType}',
+        name: 'LogoutDialog',
+        stackTrace: stackTrace,
+      );
+      if (context.mounted && loadingOverlayVisible) {
+        Navigator.of(context, rootNavigator: true).pop();
+        loadingOverlayVisible = false;
+      }
+      if (context.mounted) {
+        CustomSnackbar.showError(
+          context,
+          'Unable to log out completely. Please try again.',
+        );
+      }
+    } finally {
+      if (mounted) setState(() => isLogoutLoading = false);
     }
-
-    setState(() => isLogoutLoading = false);
   }
 }

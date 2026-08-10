@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:math';
 import 'package:shared_preferences/shared_preferences.dart';
+import '../../config/client_api_config.dart';
 import '../../security/self_signed.dart';
 import '../models/license_model.dart';
 
@@ -23,43 +24,17 @@ class LicenseException implements Exception {
 /// - Bypasses bad SSL certificates via global `ioClient`
 /// - Gracefully falls back to cache on server/network failures
 class LicenseService {
-  static const String defaultBaseUrl = String.fromEnvironment(
-    'LICENSE_API_BASE_URL',
-    defaultValue: 'https://api-mobo.wijayasuksesmulya.co.id/',
-  );
-
-  static const String defaultClientKey = String.fromEnvironment(
-    'CLIENT_KEY',
-    defaultValue: 'pt-wijaya-sukses-mulya-3a45f381',
-  );
-
   static const String _keyCachedLicense = 'cached_license_result';
-  static const String _keyBaseUrl = 'license_api_base_url';
-  static const String _keyClientKey = 'license_client_key';
   static const String _keyDeviceId = 'license_device_id';
 
-  /// Returns the API base URL, prioritizing SharedPreferences over environment variable.
+  /// Returns the compile-time Mobo API base URL for this company APK.
   Future<String> getBaseUrl() async {
-    final prefs = await SharedPreferences.getInstance();
-    return prefs.getString(_keyBaseUrl) ?? defaultBaseUrl;
+    return ClientApiConfig.apiBaseUrl;
   }
 
-  /// Returns the API client key, prioritizing SharedPreferences over environment variable.
+  /// Returns the compile-time company key shared with bootstrap requests.
   Future<String> getClientKey() async {
-    final prefs = await SharedPreferences.getInstance();
-    return prefs.getString(_keyClientKey) ?? defaultClientKey;
-  }
-
-  /// Saves the API base URL to local settings.
-  Future<void> setBaseUrl(String url) async {
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setString(_keyBaseUrl, url);
-  }
-
-  /// Saves the client key to local settings.
-  Future<void> setClientKey(String key) async {
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setString(_keyClientKey, key);
+    return ClientApiConfig.clientKey;
   }
 
   /// Clears the cached license response so the next check must use the backend.

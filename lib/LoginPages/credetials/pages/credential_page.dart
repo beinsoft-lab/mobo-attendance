@@ -17,24 +17,27 @@ import '../../../MainScreens/AppBars/pages/common_app_bar.dart';
 import '../../../MainScreens/AppBars/services/app_bootstrapper.dart';
 import '../../../MainScreens/AppBars/services/common_storage_service.dart';
 import '../../../Profile/configuration/services/app_shutdown_manager.dart';
+import '../../bootstrap/models/bootstrap_config.dart';
+import '../../bootstrap/services/bootstrap_cache_service.dart';
 import '../../resetPassword/pages/reset_password.dart';
 import '../bloc/credentials_bloc.dart';
 import '../services/app_install_check.dart';
 import '../services/storage_service.dart';
 
-/// CredentialsPage handles user login credentials UI,
-/// bloc connection, and module validation before dashboard navigation.
+/// Displays username/password input for a validated company connection.
 class CredentialsPage extends StatelessWidget {
-  final String protocol;
-  final String url;
-  final String database;
+  /// Validated connection resolved from the Mobo bootstrap API.
+  final BootstrapConfig bootstrapConfig;
 
+  /// Optional warning shown when last-known-good configuration is used.
+  final String? bootstrapWarning;
+
+  /// Creates a company-locked credential page.
   const CredentialsPage({
-    Key? key,
-    required this.protocol,
-    required this.url,
-    required this.database,
-  }) : super(key: key);
+    super.key,
+    required this.bootstrapConfig,
+    this.bootstrapWarning,
+  });
 
   /// Shows dialog when required module is not installed in backend.
   void showModuleMissingDialog(BuildContext context) {
@@ -88,7 +91,11 @@ class CredentialsPage extends StatelessWidget {
                 elevation: 0,
               ),
               onPressed: () {
-                Navigator.of(context).pop();
+                Navigator.pushNamedAndRemoveUntil(
+                  context,
+                  '/login',
+                  (route) => false,
+                );
               },
               child: Text(
                 'Back to Login',
@@ -135,33 +142,6 @@ class CredentialsPage extends StatelessWidget {
                     children: [
                       Stack(
                         children: [
-                          Positioned(
-                            top: 0,
-                            left: 0,
-                            child: SafeArea(
-                              child: BlocBuilder<CredentialsBloc, CredentialsState>(
-                                builder: (context, state) => Material(
-                                  color: Colors.transparent,
-                                  child: InkWell(
-                                    onTap: () => Navigator.pop(context),
-                                    borderRadius: BorderRadius.circular(32),
-                                    child: Container(
-                                      height: 64,
-                                      width: 64,
-                                      alignment: Alignment.center,
-                                      child: Icon(
-                                        HugeIcons.strokeRoundedArrowLeft01,
-                                        color: state.isLoading
-                                            ? Colors.white54
-                                            : Colors.white,
-                                        size: 24,
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                              ),
-                            ),
-                          ),
                           SafeArea(
                             child: Padding(
                               padding: const EdgeInsets.only(top: 40),
@@ -175,11 +155,12 @@ class CredentialsPage extends StatelessWidget {
                                         fit: BoxFit.fitWidth,
                                         height: 30,
                                         width: 30,
-                                        errorBuilder: (_, __, ___) => const Icon(
-                                          HugeIcons.strokeRoundedTask01,
-                                          color: Color(0xFFC03355),
-                                          size: 30,
-                                        ),
+                                        errorBuilder: (_, __, ___) =>
+                                            const Icon(
+                                              HugeIcons.strokeRoundedTask01,
+                                              color: Color(0xFFC03355),
+                                              size: 30,
+                                            ),
                                       ),
                                       const SizedBox(width: 10),
                                       const Text(
@@ -203,9 +184,8 @@ class CredentialsPage extends StatelessWidget {
                           child: SingleChildScrollView(
                             padding: const EdgeInsets.symmetric(horizontal: 24),
                             child: _LoginForm(
-                              protocol: protocol,
-                              url: url,
-                              database: database,
+                              bootstrapConfig: bootstrapConfig,
+                              bootstrapWarning: bootstrapWarning,
                               motionProvider: motionProvider,
                             ),
                           ),
@@ -229,15 +209,19 @@ class CredentialsPage extends StatelessWidget {
 /// - Login submission via Bloc
 /// - Navigation based on login result
 class _LoginForm extends StatefulWidget {
-  final String protocol;
-  final String url;
-  final String database;
+  /// Validated connection kept as one atomic value until submission.
+  final BootstrapConfig bootstrapConfig;
+
+  /// Warning produced when the entry flow used last-known-good configuration.
+  final String? bootstrapWarning;
+
+  /// Motion preference used by post-login navigation.
   final MotionProvider motionProvider;
 
+  /// Creates a credential form for one locked Odoo connection.
   const _LoginForm({
-    required this.protocol,
-    required this.url,
-    required this.database,
+    required this.bootstrapConfig,
+    required this.bootstrapWarning,
     required this.motionProvider,
   });
 
@@ -280,9 +264,45 @@ class _LoginFormState extends State<_LoginForm> {
             ),
             const SizedBox(height: 6),
             tr(
-              'use proper information to continue',
+              'Use proper information to continue',
               style: GoogleFonts.manrope(color: Colors.white70, fontSize: 14),
             ),
+
+            if (widget.bootstrapWarning != null) ...[
+              const SizedBox(height: 16),
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: Colors.orange.withValues(alpha: 0.18),
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(
+                    color: Colors.orange.withValues(alpha: 0.55),
+                  ),
+                ),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Icon(
+                      HugeIcons.strokeRoundedAlertCircle,
+                      color: Colors.orangeAccent,
+                      size: 19,
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        widget.bootstrapWarning!,
+                        style: GoogleFonts.manrope(
+                          color: Colors.white,
+                          fontSize: 12,
+                          height: 1.4,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
             const SizedBox(height: 30),
 
             _buildInputField(
@@ -322,10 +342,8 @@ class _LoginFormState extends State<_LoginForm> {
                     context,
                     MaterialPageRoute(
                       builder: (_) => ResetPasswordScreen(
-                        url:
-                            widget.protocol +
-                            widget.url.replaceFirst(RegExp(r'^https?://'), ''),
-                        database: widget.database,
+                        url: widget.bootstrapConfig.odooBaseUrl,
+                        database: widget.bootstrapConfig.odooDatabase,
                       ),
                     ),
                   );
@@ -358,31 +376,43 @@ class _LoginFormState extends State<_LoginForm> {
 
             const SizedBox(height: 20),
             BlocConsumer<CredentialsBloc, CredentialsState>(
-              listener: (context, state) async{
+              listener: (context, state) async {
                 if (state.loginSuccess) {
                   final checker = AppInstallCheck();
                   final isInstalled = await checker.checkRequiredModules();
+                  if (!context.mounted) return;
 
                   if (!isInstalled) {
                     final prefs = await SharedPreferences.getInstance();
-                    List<String> urlHistory = prefs.getStringList('urlHistory') ?? [];
-                    bool isGetStarted = prefs.getBool('hasSeenGetStarted') ?? false;
+                    List<String> urlHistory =
+                        prefs.getStringList('urlHistory') ?? [];
+                    bool isGetStarted =
+                        prefs.getBool('hasSeenGetStarted') ?? false;
+                    final cacheService = BootstrapCacheService();
+                    final bootstrapCache = await cacheService
+                        .captureForSessionClear();
 
                     await prefs.clear();
 
                     await prefs.setStringList('urlHistory', urlHistory);
                     await prefs.setBool('hasSeenGetStarted', isGetStarted);
+                    await cacheService.restoreAfterSessionClear(bootstrapCache);
                     await StorageService().clearAccounts();
                     await CompanySessionManager.clearSessionCache();
                     await SecureStorageService().deleteAllPasswords();
                     AppShutdownManager.resetAllBlocs();
-                    Navigator.pushNamedAndRemoveUntil(
-                        context, '/login', (route) => false);
-                    if (context.mounted) {
-                      final parent =
-                      context.findAncestorWidgetOfExactType<CredentialsPage>();
-                      parent?.showModuleMissingDialog(context);
+                    if (!context.mounted) return;
+                    final parent = context
+                        .findAncestorWidgetOfExactType<CredentialsPage>();
+                    if (parent == null) {
+                      Navigator.pushNamedAndRemoveUntil(
+                        context,
+                        '/login',
+                        (route) => false,
+                      );
+                      return;
                     }
+                    parent.showModuleMissingDialog(context);
                     return;
                   } else {
                     AppBootstrapper.reloadAppBlocs(context);
@@ -395,7 +425,8 @@ class _LoginFormState extends State<_LoginForm> {
                             : const Duration(milliseconds: 300),
                         transitionsBuilder: (_, animation, __, child) =>
                             FadeTransition(opacity: animation, child: child),
-                      ), (route) => false,
+                      ),
+                      (route) => false,
                     );
                   }
                 }
@@ -412,9 +443,7 @@ class _LoginFormState extends State<_LoginForm> {
                               context.read<CredentialsBloc>().add(
                                 SubmitLogin(
                                   context: context,
-                                  protocol: widget.protocol,
-                                  url: widget.url,
-                                  database: widget.database,
+                                  bootstrapConfig: widget.bootstrapConfig,
                                   username: _usernameController.text.trim(),
                                   password: _passwordController.text.trim(),
                                 ),
@@ -485,17 +514,19 @@ class _LoginFormState extends State<_LoginForm> {
         controller: controller,
         obscureText: isPasswordField ? !(isPasswordVisible ?? false) : false,
         onChanged: onChanged,
-        validator: (v) => v?.isEmpty ?? true ? translationService.getCached('$label is required') : null,
+        validator: (v) => v?.isEmpty ?? true
+            ? translationService.getCached('$label is required')
+            : null,
         autofillHints: isPasswordField
             ? [AutofillHints.password]
             : [AutofillHints.username],
         style: GoogleFonts.manrope(color: Colors.black),
         decoration: InputDecoration(
-          hintText: translationService.getCached(label)??label,
+          hintText: translationService.getCached(label) ?? label,
           hintStyle: GoogleFonts.manrope(
             fontSize: 14,
             fontWeight: FontWeight.w400,
-            color: Colors.black.withOpacity(.4),
+            color: Colors.black.withValues(alpha: .4),
           ),
           prefixIcon: icon != null
               ? Icon(icon, color: Colors.black54, size: 18)
@@ -506,7 +537,9 @@ class _LoginFormState extends State<_LoginForm> {
                     isPasswordVisible == true
                         ? Icons.visibility
                         : Icons.visibility_off,
-                    color: isPasswordVisible == true ? Colors.black26 : Colors.black45,
+                    color: isPasswordVisible == true
+                        ? Colors.black26
+                        : Colors.black45,
                     size: 20,
                   ),
                   onPressed: onVisibilityToggle,

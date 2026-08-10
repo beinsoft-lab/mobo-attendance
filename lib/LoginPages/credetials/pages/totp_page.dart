@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:developer' as dev;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -19,6 +20,7 @@ import '../../../MainScreens/AppBars/pages/common_app_bar.dart';
 import '../../../MainScreens/AppBars/services/app_bootstrapper.dart';
 import '../../../MainScreens/AppBars/services/common_storage_service.dart';
 import '../../../Profile/configuration/services/app_shutdown_manager.dart';
+import '../../bootstrap/services/bootstrap_cache_service.dart';
 import '../services/app_install_check.dart';
 import '../services/storage_service.dart';
 
@@ -471,11 +473,14 @@ class _TotpPageState extends State<TotpPage> {
           final prefs = await SharedPreferences.getInstance();
           List<String> urlHistory = prefs.getStringList('urlHistory') ?? [];
           bool isGetStarted = prefs.getBool('hasSeenGetStarted') ?? false;
+          final cacheService = BootstrapCacheService();
+          final bootstrapCache = await cacheService.captureForSessionClear();
 
           await prefs.clear();
 
           await prefs.setStringList('urlHistory', urlHistory);
           await prefs.setBool('hasSeenGetStarted', isGetStarted);
+          await cacheService.restoreAfterSessionClear(bootstrapCache);
           await StorageService().clearAccounts();
           await CompanySessionManager.clearSessionCache();
           await SecureStorageService().deleteAllPasswords();
@@ -505,10 +510,17 @@ class _TotpPageState extends State<TotpPage> {
           );
         }
       }
-    } catch (e) {
-      setState(() {
-        _error = 'Authentication failed. Please try again.';
-      });
+    } catch (e, stackTrace) {
+      dev.log(
+        'totp_authentication_failed type=${e.runtimeType}',
+        name: 'TotpPage',
+        stackTrace: stackTrace,
+      );
+      if (mounted) {
+        setState(() {
+          _error = 'Authentication failed. Please try again.';
+        });
+      }
     } finally {
       if (mounted) setState(() => _verifying = false);
     }
@@ -584,7 +596,7 @@ class _TotpPageState extends State<TotpPage> {
           protocol: widget.protocol,
           url: widget.serverUrl,
           database: widget.database,
-          username: widget.password.trim(),
+          username: widget.username.trim(),
         );
         if (!success) {
           return;
